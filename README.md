@@ -3,7 +3,10 @@
 基于学而思 ESP32 小喵掌机的开源固件：LVGL 界面、本地音乐、蓝牙音频、电子书、传感器与系统设置。
 
 固件工程：[`esp-xiaomao/`](esp-xiaomao/)  
-硬件改装：[`docs/硬件改装_PCM5102与背光.md`](docs/硬件改装_PCM5102与背光.md)
+硬件改装：[`docs/硬件改装_PCM5102与背光.md`](docs/硬件改装_PCM5102与背光.md)  
+预编译固件：[`bin/xiaomiao.bin`](bin/xiaomiao.bin) · 原理图：[`sch/schematic.pdf`](sch/schematic.pdf)
+
+![xiaomiao](img/xiaomiao.png)
 
 > **AI 生成提示**：本仓库中的说明文档（代码，含本 README、操作手册与硬件改装文档）由 AI 辅助撰写与整理，可能存在疏漏或不适用你板子的情况。请以实际硬件、源码与测试结果为准；使用前自行核对引脚、接线与操作步骤。
 
@@ -254,9 +257,29 @@
 
 详细接线与焊接注意见 **[docs/硬件改装_PCM5102与背光.md](docs/硬件改装_PCM5102与背光.md)**。
 
+相关资料：
+
+| 文件 | 说明 |
+|------|------|
+| [`sch/schematic.pdf`](sch/schematic.pdf) | 原理图 |
+| [`img/小猫掌机背光修改.png`](img/小猫掌机背光修改.png) | 背光改装参考图 |
+| [`img/xiaomiao.png`](img/xiaomiao.png) | 整机外观 |
+
 ---
 
 ## 编译与烧录
+
+### 直接烧录预编译固件
+
+仓库提供 [`bin/xiaomiao.bin`](bin/xiaomiao.bin)（应用分区镜像，默认偏移 `0x10000`）：
+
+```bash
+esptool.py --chip esp32 -p COMx write_flash 0x10000 bin/xiaomiao.bin
+```
+
+若需完整合并镜像（bootloader + 分区表 + app），请自行用 ESP-IDF 编译生成。
+
+### 从源码编译
 
 需要 [ESP-IDF v5.x](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/)。
 
@@ -276,8 +299,13 @@ idf.py -p COMx flash monitor
 ```text
 xiaomao-main/
 ├── README.md                          # 本手册
+├── bin/                               # 预编译固件
+│   └── xiaomiao.bin
 ├── docs/
 │   └── 硬件改装_PCM5102与背光.md
+├── img/                               # 外观 / 改装参考图
+├── sch/                               # 原理图
+│   └── schematic.pdf
 └── esp-xiaomao/                       # ESP-IDF 固件
     ├── components/
     ├── main/
