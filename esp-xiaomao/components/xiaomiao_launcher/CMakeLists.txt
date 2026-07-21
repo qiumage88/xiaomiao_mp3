@@ -1,0 +1,19 @@
+idf_component_register(
+    SRCS
+        "xiaomiao_launcher.c"
+        "app_key.c"
+    INCLUDE_DIRS "."
+    REQUIRES
+        gui
+        lvgl
+        bsp
+        nvs_flash
+        esp_timer
+        fatfs
+        xiaomiao_config
+        xiaomiao_prefs
+        xiaomiao_ui
+        xiaomiao_pages
+        xiaomiao_audio
+        apps_music
+)

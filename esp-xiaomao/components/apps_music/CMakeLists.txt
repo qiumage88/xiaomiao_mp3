@@ -1,0 +1,19 @@
+idf_component_register(
+    SRCS
+        "apps_music.c"
+        "music_io.c"
+        "wav.c"
+        "mp3.c"
+        "flac.c"
+        "aac.c"
+        "ape.c"
+        "aiff.c"
+        "lrc.c"
+    INCLUDE_DIRS "."
+    REQUIRES
+        bsp
+        xiaomiao_config
+        xiaomiao_audio
+        xiaomiao_ebook
+        musecube_music
+)

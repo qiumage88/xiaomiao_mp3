@@ -1,0 +1,371 @@
+#include "app_prefs.h"
+
+#include <string.h>
+
+#include "nvs.h"
+#include "esp_err.h"
+
+static const char *NVS_NS = "app";
+static app_lang_t s_lang = APP_LANG_ZH;
+static app_display_mode_t s_display = APP_DISPLAY_NORMAL;
+static uint8_t s_theme;
+static int s_tz_offset_min;
+static app_txt_encoding_t s_txt_enc = APP_TXT_ENC_UTF8;
+static bool s_idle_blank = true;
+static uint16_t s_idle_sec = 60;
+static uint16_t s_key_lock_sec = 0;
+static uint8_t s_brightness = 80;
+
+#define EBOOK_SLOT_MAX   8
+#define EBOOK_NAME_MAX   40
+
+typedef struct {
+    char name[EBOOK_NAME_MAX];
+    uint32_t offset;
+} ebook_slot_t;
+
+typedef struct {
+    ebook_slot_t slots[EBOOK_SLOT_MAX];
+} ebook_table_t;
+
+static void prefs_save_u8(const char *key, uint8_t val)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_u8(h, key, val);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+static void prefs_save_u16(const char *key, uint16_t val)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_u16(h, key, val);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+static void prefs_save_i32(const char *key, int32_t val)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_i32(h, key, val);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+static bool ebook_table_load(const char *key, ebook_table_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) {
+        return false;
+    }
+    size_t len = sizeof(*out);
+    esp_err_t err = nvs_get_blob(h, key, out, &len);
+    nvs_close(h);
+    return err == ESP_OK && len == sizeof(*out);
+}
+
+static void ebook_table_save(const char *key, const ebook_table_t *tbl)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_blob(h, key, tbl, sizeof(*tbl));
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+static int ebook_find_slot(ebook_table_t *tbl, const char *name)
+{
+    if (!name || !name[0]) {
+        return -1;
+    }
+    for (int i = 0; i < EBOOK_SLOT_MAX; i++) {
+        if (strncmp(tbl->slots[i].name, name, EBOOK_NAME_MAX) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static int ebook_alloc_slot(ebook_table_t *tbl, const char *name)
+{
+    int idx = ebook_find_slot(tbl, name);
+    if (idx >= 0) {
+        return idx;
+    }
+    for (int i = 0; i < EBOOK_SLOT_MAX; i++) {
+        if (tbl->slots[i].name[0] == '\0') {
+            return i;
+        }
+    }
+    /* Full: overwrite oldest (slot 0). */
+    return 0;
+}
+
+static void ebook_set_slot(ebook_table_t *tbl, const char *name, uint32_t offset)
+{
+    int idx = ebook_alloc_slot(tbl, name);
+    memset(tbl->slots[idx].name, 0, EBOOK_NAME_MAX);
+    strncpy(tbl->slots[idx].name, name, EBOOK_NAME_MAX - 1);
+    tbl->slots[idx].offset = offset;
+}
+
+void app_prefs_init(void)
+{
+    app_prefs_load();
+}
+
+void app_prefs_load(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    uint8_t val;
+    if (nvs_get_u8(h, "lang", &val) == ESP_OK && val <= APP_LANG_EN) {
+        s_lang = (app_lang_t)val;
+    }
+    if (nvs_get_u8(h, "display", &val) == ESP_OK && val <= APP_DISPLAY_COMPACT) {
+        s_display = (app_display_mode_t)val;
+    }
+    if (nvs_get_u8(h, "theme", &val) == ESP_OK) {
+        s_theme = val;
+    }
+    int32_t tz;
+    if (nvs_get_i32(h, "tz_min", &tz) == ESP_OK) {
+        s_tz_offset_min = (int)tz;
+    }
+    if (nvs_get_u8(h, "txt_enc", &val) == ESP_OK && val <= APP_TXT_ENC_GBK) {
+        s_txt_enc = (app_txt_encoding_t)val;
+    }
+    if (nvs_get_u8(h, "idle_on", &val) == ESP_OK) {
+        s_idle_blank = (val != 0);
+    }
+    uint16_t idle_sec;
+    if (nvs_get_u16(h, "idle_sec", &idle_sec) == ESP_OK) {
+        if (idle_sec < 5) {
+            idle_sec = 5;
+        }
+        if (idle_sec > 600) {
+            idle_sec = 600;
+        }
+        s_idle_sec = idle_sec;
+    }
+    uint16_t klock_sec;
+    if (nvs_get_u16(h, "klock_sec", &klock_sec) == ESP_OK) {
+        /* Allow 0 (off) or common presets up to 10 min. */
+        if (klock_sec > 600) {
+            klock_sec = 600;
+        }
+        s_key_lock_sec = klock_sec;
+    }
+    if (nvs_get_u8(h, "bl_bri", &val) == ESP_OK) {
+        if (val < 1) {
+            val = 1;
+        }
+        if (val > 100) {
+            val = 100;
+        }
+        s_brightness = val;
+    }
+    nvs_close(h);
+}
+
+app_lang_t app_prefs_get_lang(void)
+{
+    return s_lang;
+}
+
+void app_prefs_set_lang(app_lang_t lang)
+{
+    if (lang > APP_LANG_EN) {
+        return;
+    }
+    s_lang = lang;
+    prefs_save_u8("lang", (uint8_t)lang);
+}
+
+app_display_mode_t app_prefs_get_display(void)
+{
+    return s_display;
+}
+
+void app_prefs_set_display(app_display_mode_t mode)
+{
+    if (mode > APP_DISPLAY_COMPACT) {
+        return;
+    }
+    s_display = mode;
+    prefs_save_u8("display", (uint8_t)mode);
+}
+
+uint8_t app_prefs_get_theme(void)
+{
+    return s_theme;
+}
+
+void app_prefs_set_theme(uint8_t theme)
+{
+    s_theme = theme;
+    prefs_save_u8("theme", theme);
+}
+
+int app_prefs_get_tz_offset_min(void)
+{
+    return s_tz_offset_min;
+}
+
+void app_prefs_set_tz_offset_min(int minutes)
+{
+    s_tz_offset_min = minutes;
+    prefs_save_i32("tz_min", (int32_t)minutes);
+}
+
+app_txt_encoding_t app_prefs_get_txt_encoding(void)
+{
+    return s_txt_enc;
+}
+
+void app_prefs_set_txt_encoding(app_txt_encoding_t enc)
+{
+    if (enc > APP_TXT_ENC_GBK) {
+        return;
+    }
+    s_txt_enc = enc;
+    prefs_save_u8("txt_enc", (uint8_t)enc);
+}
+
+bool app_prefs_get_idle_blank(void)
+{
+    return s_idle_blank;
+}
+
+void app_prefs_set_idle_blank(bool enabled)
+{
+    s_idle_blank = enabled;
+    prefs_save_u8("idle_on", enabled ? 1 : 0);
+}
+
+uint16_t app_prefs_get_idle_sec(void)
+{
+    return s_idle_sec;
+}
+
+void app_prefs_set_idle_sec(uint16_t sec)
+{
+    if (sec < 5) {
+        sec = 5;
+    }
+    if (sec > 600) {
+        sec = 600;
+    }
+    s_idle_sec = sec;
+    prefs_save_u16("idle_sec", sec);
+}
+
+uint16_t app_prefs_get_key_lock_sec(void)
+{
+    return s_key_lock_sec;
+}
+
+void app_prefs_set_key_lock_sec(uint16_t sec)
+{
+    if (sec > 600) {
+        sec = 600;
+    }
+    s_key_lock_sec = sec;
+    prefs_save_u16("klock_sec", sec);
+}
+
+uint8_t app_prefs_get_brightness(void)
+{
+    return s_brightness;
+}
+
+void app_prefs_set_brightness(uint8_t percent)
+{
+    if (percent < 1) {
+        percent = 1;
+    }
+    if (percent > 100) {
+        percent = 100;
+    }
+    s_brightness = percent;
+    prefs_save_u8("bl_bri", percent);
+}
+
+uint32_t app_prefs_ebook_get_progress(const char *name)
+{
+    ebook_table_t tbl;
+    if (!ebook_table_load("eb_prog", &tbl)) {
+        return 0;
+    }
+    int idx = ebook_find_slot(&tbl, name);
+    return idx >= 0 ? tbl.slots[idx].offset : 0;
+}
+
+void app_prefs_ebook_set_progress(const char *name, uint32_t offset)
+{
+    if (!name || !name[0]) {
+        return;
+    }
+    ebook_table_t tbl;
+    ebook_table_load("eb_prog", &tbl);
+    ebook_set_slot(&tbl, name, offset);
+    ebook_table_save("eb_prog", &tbl);
+}
+
+bool app_prefs_ebook_get_bookmark(const char *name, uint32_t *offset_out)
+{
+    ebook_table_t tbl;
+    if (!ebook_table_load("eb_bm", &tbl)) {
+        return false;
+    }
+    int idx = ebook_find_slot(&tbl, name);
+    if (idx < 0) {
+        return false;
+    }
+    if (offset_out) {
+        *offset_out = tbl.slots[idx].offset;
+    }
+    return true;
+}
+
+void app_prefs_ebook_set_bookmark(const char *name, uint32_t offset)
+{
+    if (!name || !name[0]) {
+        return;
+    }
+    ebook_table_t tbl;
+    ebook_table_load("eb_bm", &tbl);
+    ebook_set_slot(&tbl, name, offset);
+    ebook_table_save("eb_bm", &tbl);
+}
+
+void app_prefs_ebook_clear_bookmark(const char *name)
+{
+    if (!name || !name[0]) {
+        return;
+    }
+    ebook_table_t tbl;
+    if (!ebook_table_load("eb_bm", &tbl)) {
+        return;
+    }
+    int idx = ebook_find_slot(&tbl, name);
+    if (idx < 0) {
+        return;
+    }
+    memset(&tbl.slots[idx], 0, sizeof(tbl.slots[idx]));
+    ebook_table_save("eb_bm", &tbl);
+}

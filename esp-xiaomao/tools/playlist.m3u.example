@@ -1,0 +1,8 @@
+# XiaoMiao 歌单 — 复制到 SD 卡 /sdcard/music/playlist.m3u
+# 每行一个文件名（UTF-8），# 开头为注释
+# 播放顺序按此文件排列；若不存在则自动扫描 music 目录并生成
+
+# 示例（请改成你 SD 卡上实际的文件名）:
+# 晴天.mp3
+# 稻香.mp3
+# track01.mp3

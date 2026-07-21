@@ -1,0 +1,36 @@
+idf_component_register(
+    SRCS
+        "pages_register.c"
+        "home_page.c"
+        "menu_page.c"
+        "settings_page.c"
+        "bluetooth_page.c"
+        "sensors_page.c"
+        "about_page.c"
+        "ebook_page.c"
+        "files_page.c"
+        "sd_required_page.c"
+        "music/player_page.c"
+        "music/list_page.c"
+        "music/music_icons.c"
+    INCLUDE_DIRS
+        "."
+        "music"
+    REQUIRES
+        gui
+        lvgl
+        bsp
+        xiaomiao_config
+        xiaomiao_prefs
+        xiaomiao_ui
+        xiaomiao_audio
+        apps_music
+        xiaomiao_ebook
+        bt_audio
+)
+
+target_compile_definitions(${COMPONENT_LIB} PRIVATE
+    LV_USE_FS_POSIX=0
+    LV_FONT_MONTSERRAT_12=1
+    LV_FONT_MONTSERRAT_16=1
+)

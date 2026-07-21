@@ -1,0 +1,376 @@
+#ifdef __has_include
+#if __has_include("lvgl.h")
+#ifndef LV_LVGL_H_INCLUDE_SIMPLE
+#define LV_LVGL_H_INCLUDE_SIMPLE
+#endif
+#endif
+#endif
+
+#include "lvgl.h"
+
+#ifndef LV_ATTRIBUTE_MEM_ALIGN
+#define LV_ATTRIBUTE_MEM_ALIGN
+#endif
+
+#ifndef LV_ATTRIBUTE_IMG_BATTERY_CHARGE_FILL
+#define LV_ATTRIBUTE_IMG_BATTERY_CHARGE_FILL
+#endif
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST LV_ATTRIBUTE_IMG_BATTERY_CHARGE_FILL uint8_t battery_charge_fill_map[] = {
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+};
+
+const lv_img_dsc_t battery_charge_fill = {
+	.header.cf = LV_IMG_CF_ALPHA_1BIT,
+	.header.always_zero = 0,
+	.header.reserved = 0,
+	.header.w = 16,
+	.header.h = 16,
+	.data_size = 32,
+	.data = battery_charge_fill_map,
+};
+
+#ifndef LV_ATTRIBUTE_IMG_BATTERY_FILL
+#define LV_ATTRIBUTE_IMG_BATTERY_FILL
+#endif
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST LV_ATTRIBUTE_IMG_BATTERY_FILL uint8_t battery_fill_map[] = {
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+};
+
+const lv_img_dsc_t battery_fill = {
+	.header.cf = LV_IMG_CF_ALPHA_1BIT,
+	.header.always_zero = 0,
+	.header.reserved = 0,
+	.header.w = 16,
+	.header.h = 16,
+	.data_size = 32,
+	.data = battery_fill_map,
+};
+
+#ifndef LV_ATTRIBUTE_IMG_BATTERY_LINE
+#define LV_ATTRIBUTE_IMG_BATTERY_LINE
+#endif
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST LV_ATTRIBUTE_IMG_BATTERY_LINE uint8_t battery_line_map[] = {
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+};
+
+const lv_img_dsc_t battery_line = {
+	.header.cf = LV_IMG_CF_ALPHA_1BIT,
+	.header.always_zero = 0,
+	.header.reserved = 0,
+	.header.w = 16,
+	.header.h = 16,
+	.data_size = 32,
+	.data = battery_line_map,
+};
+
+#ifndef LV_ATTRIBUTE_IMG_BATTERY_LOW_FILL
+#define LV_ATTRIBUTE_IMG_BATTERY_LOW_FILL
+#endif
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST LV_ATTRIBUTE_IMG_BATTERY_LOW_FILL uint8_t battery_low_fill_map[] = {
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+};
+
+const lv_img_dsc_t battery_low_fill = {
+	.header.cf = LV_IMG_CF_ALPHA_1BIT,
+	.header.always_zero = 0,
+	.header.reserved = 0,
+	.header.w = 16,
+	.header.h = 16,
+	.data_size = 32,
+	.data = battery_low_fill_map,
+};
+
+#ifndef LV_ATTRIBUTE_IMG_BT
+#define LV_ATTRIBUTE_IMG_BT
+#endif
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST LV_ATTRIBUTE_IMG_BT uint8_t bt_map[] = {
+	0x00, 0x00,
+	0x01, 0x80,
+	0x01, 0xc0,
+	0x01, 0xe0,
+	0x09, 0xb0,
+	0x0d, 0xf0,
+	0x07, 0xc0,
+	0x03, 0x80,
+	0x03, 0x80,
+	0x07, 0xc0,
+	0x0d, 0xf0,
+	0x09, 0xb0,
+	0x01, 0xe0,
+	0x01, 0xc0,
+	0x01, 0x80,
+	0x00, 0x00,
+};
+
+const lv_img_dsc_t bt = {
+	.header.cf = LV_IMG_CF_ALPHA_1BIT,
+	.header.always_zero = 0,
+	.header.reserved = 0,
+	.header.w = 16,
+	.header.h = 16,
+	.data_size = 32,
+	.data = bt_map,
+};
+
+#ifndef LV_ATTRIBUTE_IMG_LOCK
+#define LV_ATTRIBUTE_IMG_LOCK
+#endif
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST LV_ATTRIBUTE_IMG_LOCK uint8_t lock_map[] = {
+	0x00, 0x00,
+	0x03, 0xc0,
+	0x06, 0x60,
+	0x0c, 0x30,
+	0x08, 0x10,
+	0x08, 0x10,
+	0x08, 0x10,
+	0x3f, 0xfc,
+	0x20, 0x04,
+	0x20, 0x04,
+	0x20, 0x04,
+	0x20, 0x04,
+	0x20, 0x04,
+	0x20, 0x04,
+	0x3f, 0xfc,
+	0x00, 0x00,
+};
+
+const lv_img_dsc_t lock = {
+	.header.cf = LV_IMG_CF_ALPHA_1BIT,
+	.header.always_zero = 0,
+	.header.reserved = 0,
+	.header.w = 16,
+	.header.h = 16,
+	.data_size = 32,
+	.data = lock_map,
+};
+
+#ifndef LV_ATTRIBUTE_IMG_MUSIC_NOTE
+#define LV_ATTRIBUTE_IMG_MUSIC_NOTE
+#endif
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST LV_ATTRIBUTE_IMG_MUSIC_NOTE uint8_t music_note_map[] = {
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+};
+
+const lv_img_dsc_t music_note = {
+	.header.cf = LV_IMG_CF_ALPHA_1BIT,
+	.header.always_zero = 0,
+	.header.reserved = 0,
+	.header.w = 16,
+	.header.h = 16,
+	.data_size = 32,
+	.data = music_note_map,
+};
+
+#ifndef LV_ATTRIBUTE_IMG_CLOCK
+#define LV_ATTRIBUTE_IMG_CLOCK
+#endif
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST LV_ATTRIBUTE_IMG_CLOCK uint8_t clock_map[] = {
+	0x00, 0x00,
+	0x00, 0x00,
+	0x1b, 0xd8,
+	0x3f, 0xfc,
+	0x3c, 0x3c,
+	0x19, 0x98,
+	0x31, 0x8c,
+	0x31, 0x8c,
+	0x31, 0x8c,
+	0x30, 0xcc,
+	0x18, 0x58,
+	0x0c, 0x30,
+	0x1f, 0xf8,
+	0x13, 0xc8,
+	0x00, 0x00,
+	0x00, 0x00,
+};
+
+const lv_img_dsc_t clock = {
+	.header.cf = LV_IMG_CF_ALPHA_1BIT,
+	.header.always_zero = 0,
+	.header.reserved = 0,
+	.header.w = 16,
+	.header.h = 16,
+	.data_size = 32,
+	.data = clock_map,
+};
+
+#ifndef LV_ATTRIBUTE_IMG_UNLOCK
+#define LV_ATTRIBUTE_IMG_UNLOCK
+#endif
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST LV_ATTRIBUTE_IMG_UNLOCK uint8_t unlock_map[] = {
+	0x00, 0x00,
+	0x03, 0xc0,
+	0x06, 0x60,
+	0x0c, 0x30,
+	0x08, 0x10,
+	0x08, 0x10,
+	0x08, 0x00,
+	0x3f, 0xfc,
+	0x20, 0x04,
+	0x20, 0x04,
+	0x20, 0x04,
+	0x20, 0x04,
+	0x20, 0x04,
+	0x20, 0x04,
+	0x3f, 0xfc,
+	0x00, 0x00,
+};
+
+const lv_img_dsc_t unlock = {
+	.header.cf = LV_IMG_CF_ALPHA_1BIT,
+	.header.always_zero = 0,
+	.header.reserved = 0,
+	.header.w = 16,
+	.header.h = 16,
+	.data_size = 32,
+	.data = unlock_map,
+};
+
+#ifndef LV_ATTRIBUTE_IMG_VOLUME
+#define LV_ATTRIBUTE_IMG_VOLUME
+#endif
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST LV_ATTRIBUTE_IMG_VOLUME uint8_t volume_map[] = {
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x30,
+	0x07, 0x58,
+	0x0f, 0x6c,
+	0x7b, 0xb4,
+	0x63, 0xd6,
+	0x63, 0x5e,
+	0x63, 0x5e,
+	0x63, 0xd6,
+	0x7b, 0xb4,
+	0x0f, 0x6c,
+	0x07, 0x58,
+	0x00, 0x30,
+	0x00, 0x00,
+	0x00, 0x00,
+};
+
+const lv_img_dsc_t volume = {
+	.header.cf = LV_IMG_CF_ALPHA_1BIT,
+	.header.always_zero = 0,
+	.header.reserved = 0,
+	.header.w = 16,
+	.header.h = 16,
+	.data_size = 32,
+	.data = volume_map,
+};
+
+#ifndef LV_ATTRIBUTE_IMG_WIFI
+#define LV_ATTRIBUTE_IMG_WIFI
+#endif
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST LV_ATTRIBUTE_IMG_WIFI uint8_t wifi_map[] = {
+	0x00, 0x00,
+	0x00, 0x00,
+	0x00, 0x00,
+	0x03, 0xc0,
+	0x1f, 0xf8,
+	0x38, 0x1c,
+	0x61, 0x86,
+	0x0f, 0xf0,
+	0x1c, 0x38,
+	0x01, 0x80,
+	0x07, 0xe0,
+	0x04, 0x20,
+	0x01, 0x80,
+	0x01, 0x80,
+	0x00, 0x00,
+	0x00, 0x00,
+};
+
+const lv_img_dsc_t wifi = {
+	.header.cf = LV_IMG_CF_ALPHA_1BIT,
+	.header.always_zero = 0,
+	.header.reserved = 0,
+	.header.w = 16,
+	.header.h = 16,
+	.data_size = 32,
+	.data = wifi_map,
+};

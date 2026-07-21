@@ -1,0 +1,64 @@
+00 size=00020h (    32) load
+I (443) boot: Loaded app from partition at offset 0x10000
+I (443) boot: Disabling RNG early entropy source...
+I (456) cpu_start: Multicore app
+I (464) cpu_start: Pro cpu start user code
+I (465) cpu_start: cpu freq: 240000000 Hz
+I (465) app_init: Application information:
+I (465) app_init: Project name:     xiaomiao
+I (469) app_init: App version:      1
+I (472) app_init: Compile time:     Jul  9 2026 20:18:44
+I (477) app_init: ELF file SHA256:  d2019cf46...
+I (481) app_init: ESP-IDF:          v5.5.1-dirty
+I (486) efuse_init: Min chip rev:     v0.0
+I (490) efuse_init: Max chip rev:     v3.99 
+I (494) efuse_init: Chip rev:         v1.0
+I (498) heap_init: Initializing. RAM available for dynamic allocation:
+I (504) heap_init: At 3FFAE6E0 len 00001920 (6 KiB): DRAM
+I (509) heap_init: At 3FFD2FB0 len 0000D050 (52 KiB): DRAM
+I (514) heap_init: At 3FFE0440 len 00003AE0 (14 KiB): D/IRAM
+I (519) heap_init: At 3FFE4350 len 0001BCB0 (111 KiB): D/IRAM
+I (525) heap_init: At 4008FDF4 len 0001020C (64 KiB): IRAM
+I (531) spi_flash: detected chip: generic
+I (534) spi_flash: flash io: dio
+I (537) main_task: Started on CPU0
+I (547) main_task: Calling app_main()
+I (547) main: XiaoMiao LVGL music player
+I (547) board_spi: SPI2 bus ready (SCK=18 MOSI=23 MISO=19)
+I (547) sd_card: Mounting SD on SPI2 CS=22 at 400 kHz...
+I (557) sdspi_transaction: cmd=52, R1 response: command not supported
+I (597) sdspi_transaction: cmd=5, R1 response: command not supported
+I (667) sd_card: SD speed: init=400 kHz, run=10000 kHz (actual 10000 kHz)
+Name: SC32G
+Type: SDHC
+Speed: 10.00 MHz (limit: 10.00 MHz)
+Size: 30436MB
+CSD: ver=2, sector_size=512, capacity=62333952 read_bl_len=9
+SSR: bus_width=1
+I (677) sd_card: SD mounted at /sdcard
+I (687) board_spi: TFT SPI device ready
+I (1247) st7735: ST7735 160x128 ready (rotate=1)
+I (1257) music_catalog: Track[0]: 347³Ì~1 [MP3] (248s)
+I (1267) music_catalog: Track[1]: 348Âí~1 [MP3] (229s)
+I (1277) music_catalog: Track[2]: 13ËÄìä~1 [MP3] (180s)
+I (1287) music_catalog: Track[3]: 14¹ùÓÐ~1 [MP3] (180s)
+I (1297) music_catalog: Track[4]: 15Ñ¦Ö®~1 [MP3] (180s)
+I (1307) music_catalog: Track[5]: 16PHAO~1 [MP3] (223s)
+I (1317) music_catalog: Track[6]: 16¼ªÐÇ~1 [MP3] (180s)
+I (1327) music_catalog: Track[7]: 17ÏÒ×Ó~1 [MP3] (180s)
+I (1347) music_catalog: Track[8]: 18ÁõÑô~1 [MP3] (180s)
+I (1357) music_catalog: Track[9]: 19½­Óï~1 [MP3] (180s)
+I (1367) music_catalog: Track[10]: 21ÍôËÕ~1 [MP3] (180s)
+I (1377) music_catalog: Track[11]: 22ÇåÎ¨~1 [MP3] (180s)
+I (1387) music_catalog: Track[12]: 23ÍõÓî~1 [MP3] (180s)
+I (1407) music_catalog: Track[13]: 24TNGD~1 [MP3] (180s)
+I (1417) music_catalog: Track[14]: 24ÔÆ¶ä~1 [MP3] (180s)
+I (1427) music_catalog: Track[15]: 26-ó¦~1 [MP3] (255s)
+I (1687) music_catalog: Indexed 16 audio file(s)
+I (1687) pcm5102: PCM5102 ready (BCLK=26 WS=25 DIN=33, 44100Hz, Philips16)
+I (1687) lv_port_fs: LVGL POSIX FS ready (S: -> /sdcard)
+I (1687) lv_port_disp: LVGL display 160x128 ready
+I (1697) lv_port_indev: Keypad ready: UP/DOWN=volume, LEFT/RIGHT=track, B=play, A=back
+I (1957) main: Music demo UI ready
+I (2357) main: Music demo ready. Keys: UP/DOWN=volume, LEFT/RIGHT=track, B=play, A=back
+I (2357) main_task: Returned from app_main()

@@ -1,0 +1,35 @@
+#pragma once
+
+#include "lvgl.h"
+
+/** Status bar height; divider line is drawn at y = STATUS_BAR_LINE_Y. */
+#define STATUS_BAR_H         18
+#define STATUS_BAR_LINE_Y      18
+#define STATUS_BAR_ICON_SIZE  16
+
+typedef enum {
+    STATUS_BAR_MUSIC_OFF = 0,
+    STATUS_BAR_MUSIC_PLAYING,
+    STATUS_BAR_MUSIC_PAUSED,
+} status_bar_music_state_t;
+
+typedef enum {
+    STATUS_BAR_BT_OFF = 0,
+    STATUS_BAR_BT_ON,
+    STATUS_BAR_BT_CONNECTED,
+} status_bar_bt_state_t;
+
+typedef enum {
+    STATUS_BAR_LOCK_OFF = 0,   /**< Auto-lock disabled — hide icon. */
+    STATUS_BAR_LOCK_OPEN,      /**< Auto-lock on, keys unlocked. */
+    STATUS_BAR_LOCK_CLOSED,    /**< Keys locked. */
+} status_bar_lock_state_t;
+
+void status_bar_create(lv_obj_t *parent, const lv_font_t *font);
+void status_bar_destroy(void);
+void status_bar_apply_theme(void);
+void status_bar_set_music_state(status_bar_music_state_t state);
+void status_bar_set_bluetooth_state(status_bar_bt_state_t state);
+void status_bar_set_lock_state(status_bar_lock_state_t state);
+/** Volume level 1..8 shown at right edge; pass 0 to hide. */
+void status_bar_set_volume_level(int level);

@@ -1,0 +1,11 @@
+idf_component_register(
+    SRCS
+        "ui_theme.c"
+        "status_bar.c"
+        "status_bar_icons.c"
+    INCLUDE_DIRS "."
+    REQUIRES
+        lvgl
+        xiaomiao_config
+        xiaomiao_prefs
+)

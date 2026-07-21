@@ -1,0 +1,36 @@
+# ESP-IDF / local build artifacts
+esp-xiaomao/build/
+esp-xiaomao/sdkconfig.old
+esp-xiaomao/dependencies.lock
+esp-xiaomao/managed_components/
+
+# Editor / language tooling caches
+.cache/
+esp-xiaomao/.cache/
+**/.clangd/
+**/compile_commands.json
+
+# Node / font tool vendor deps (install locally when needed)
+**/node_modules/
+esp-xiaomao/tools/lv_font_conv/lv_font_conv_pkg/node_modules/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+*.swo
+
+# Local scratch / personal assets
+tmp/
+*.log
+image/wx.jpg
+
+esp-xiaomao/tools/simsun.ttf
