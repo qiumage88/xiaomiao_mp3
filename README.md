@@ -4,7 +4,7 @@
 
 固件工程：[`esp-xiaomao/`](esp-xiaomao/)  
 硬件改装：[`docs/硬件改装_PCM5102与背光.md`](docs/硬件改装_PCM5102与背光.md)  
-预编译固件：[`bin/xiaomiao.bin`](bin/xiaomiao.bin) · 原理图：[`sch/schematic.pdf`](sch/schematic.pdf)
+一键烧录镜像：[`bin/xiaomiao_flash_4MB.bin`](bin/xiaomiao_flash_4MB.bin)（地址 `0x0`） · 原理图：[`sch/schematic.pdf`](sch/schematic.pdf)
 
 ![xiaomiao](img/xiaomiao.png)
 
@@ -269,19 +269,49 @@
 
 ## 编译与烧录
 
-### 直接烧录预编译固件
+### 一键烧录（推荐，乐鑫 Flash 下载工具）
 
-仓库提供 [`bin/xiaomiao.bin`](bin/xiaomiao.bin)（应用分区镜像，默认偏移 `0x10000`）：
+仓库提供合并镜像（bootloader + 分区表 + 应用）：
+
+- [`bin/xiaomiao_flash_4MB.bin`](bin/xiaomiao_flash_4MB.bin)
+- [`bin/xiaomiao_flash_4MB.img`](bin/xiaomiao_flash_4MB.img)（内容相同，扩展名不同）
+
+用 [Flash 下载工具](https://www.espressif.com/zh-hans/support/download/other-tools)：
+
+1. ChipType 选 **ESP32**，WorkMode 选 **Develop**，LoadMode 选 **UART**
+2. 只勾选一行：文件选 `xiaomiao_flash_4MB.bin`（或 `.img`）
+3. 地址填 **`0x0`**
+4. SPI MODE：**DIO**，Flash Size：**4MB**，SPEED：40MHz
+5. 选 COM 口 → **START**
+
+命令行等价：
+
+```bash
+esptool.py --chip esp32 -p COMx write_flash 0x0 bin/xiaomiao_flash_4MB.bin
+```
+
+### 单独烧录应用分区
+
+仅更新 app（板子上已有匹配的 bootloader/分区表）时，可用：
+
+- [`bin/xiaomiao.bin`](bin/xiaomiao.bin) → 地址 **`0x10000`**
 
 ```bash
 esptool.py --chip esp32 -p COMx write_flash 0x10000 bin/xiaomiao.bin
 ```
 
-若需完整合并镜像（bootloader + 分区表 + app），请自行用 ESP-IDF 编译生成。
+分文件地址对照：
+
+| 文件 | 地址 |
+|------|------|
+| `bin/bootloader.bin` | `0x1000` |
+| `bin/partition-table.bin` | `0x8000` |
+| `bin/xiaomiao.bin` | `0x10000` |
+| `bin/xiaomiao_flash_4MB.*`（合并包） | `0x0` |
 
 ### 从源码编译
 
-需要 [ESP-IDF v5.x](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/)。
+需要 [ESP-IDF v5.x](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/)（本工程实测 **v5.5.1**）。
 
 ```bash
 cd esp-xiaomao
@@ -292,6 +322,16 @@ idf.py -p COMx flash monitor
 
 将 `COMx` 换成实际串口。更多工程说明见 [`esp-xiaomao/README.md`](esp-xiaomao/README.md)。
 
+重新生成合并镜像示例：
+
+```bash
+python -m esptool --chip esp32 merge_bin -o ../bin/xiaomiao_flash_4MB.bin \
+  --flash_mode dio --flash_freq 40m --flash_size 4MB \
+  0x1000 build/bootloader/bootloader.bin \
+  0x8000 build/partition_table/partition-table.bin \
+  0x10000 build/xiaomiao.bin
+```
+
 ---
 
 ## 仓库结构
@@ -300,7 +340,10 @@ idf.py -p COMx flash monitor
 xiaomao-main/
 ├── README.md                          # 本手册
 ├── bin/                               # 预编译固件
-│   └── xiaomiao.bin
+│   ├── xiaomiao_flash_4MB.bin/.img    # 一键烧录（从 0x0）
+│   ├── xiaomiao.bin                   # 仅 app（0x10000）
+│   ├── bootloader.bin
+│   └── partition-table.bin
 ├── docs/
 │   └── 硬件改装_PCM5102与背光.md
 ├── img/                               # 外观 / 改装参考图
