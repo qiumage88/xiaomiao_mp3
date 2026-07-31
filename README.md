@@ -4,7 +4,8 @@
 
 固件工程：[`esp-xiaomao/`](esp-xiaomao/)  
 硬件改装：[`docs/硬件改装_PCM5102与背光.md`](docs/硬件改装_PCM5102与背光.md)  
-一键烧录镜像：[`bin/xiaomiao_flash_4MB.bin`](bin/xiaomiao_flash_4MB.bin)（地址 `0x0`） · 原理图：[`sch/schematic.pdf`](sch/schematic.pdf)
+一键烧录镜像：[`bin/xiaomiao_flash_4MB.bin`](bin/xiaomiao_flash_4MB.bin)（地址 `0x0`） · 原理图：[`sch/schematic.pdf`](sch/schematic.pdf)  
+主频/功耗估算：[`docs/功耗与主频估算.md`](docs/功耗与主频估算.md)
 
 ![xiaomiao](img/xiaomiao.png)
 
@@ -30,11 +31,13 @@
 |------|------|
 | 显示 | ST7735 160×128，与 SD 共用 SPI2 |
 | 存储 | MicroSD：音乐 / 歌词 / 电子书 / 文件浏览 |
-| 音频 | PCM5102 I2S；可选蓝牙 A2DP |
+| 音频 | PCM5102 I2S；可选蓝牙 A2DP；电子书 TTS（默认关闭，宏开启） |
 | 输入 | 6 键（上 / 下 / 左 / 右 / A / B） |
 | 背光 | GPIO14 PWM（需改装） |
 | 传感器 | 光照、热敏温度 |
 | 设置 | 语言、时间、主题、息屏、亮度、自动锁屏、蓝牙 |
+
+> **Flash**：常见 **16MB Flash + 8MB PSRAM**（亦有 4MB 板）。默认 **`XIAOMIAO_FEATURE_TTS=0`**（无朗读、无 `voice_data` 分区）。启用 TTS 见下文「启用电子书 TTS」。
 
 ---
 
@@ -127,9 +130,11 @@
 
 | 按键 | 功能 |
 |------|------|
-| 上 / 下 | 上一页 / 下一页 |
-| B | 阅读内设置（编码、章节、书签等） |
+| 上 / 下 | 上一页 / 下一页（翻页会停止朗读） |
+| B | 阅读内设置（编码、章节、书签等；开启 TTS 后含连续朗读） |
 | A | 关闭书籍，回到书目 |
+
+**朗读（TTS）**：完整音库进 PSRAM。设置「连续朗读」→ 自动翻页；息屏可后台；「停止朗读」或手动翻页停止。
 
 进度与书签保存在本机 NVS（有限槽位）。
 
@@ -192,6 +197,7 @@
 - 使用合格 MicroSD；初始化失败时检查接触与格式（建议 FAT32）。
 - 息屏 / 锁屏开启可降低发热与耗电；锁屏后记得长按 A 解锁。
 - 播放页暂停后按 A 退出，有助于释放解码内存，便于再开蓝牙或电子书。
+- **动态主频**：息屏/待机 80 MHz、本地解码 160 MHz、蓝牙推流 240 MHz（详见 [`docs/功耗与主频估算.md`](docs/功耗与主频估算.md)）。
 
 ---
 
@@ -269,12 +275,51 @@
 
 ## 编译与烧录
 
-### 一键烧录（推荐，乐鑫 Flash 下载工具）
+### 当前默认（TTS 关闭）
 
-仓库提供合并镜像（bootloader + 分区表 + 应用）：
+- `XIAOMIAO_FEATURE_TTS`：**0**（电子书无朗读）
+- 分区：`partitions.csv`（`factory` 2MB，无 `voice_data`）
+- Flash Size：sdkconfig 默认 **16MB**（4MB 板请改 `sdkconfig.defaults` / menuconfig）
+- SPIRAM：开启（BT/解码更稳；无 PSRAM 可关）
+- CPU：**常驻 240 MHz**（不做动态降频）
+
+```bash
+cd esp-xiaomao
+idf.py build
+idf.py -p COMx flash
+```
+
+### 启用电子书 TTS（可选）
+
+- 将 `XIAOMIAO_FEATURE_TTS` 改为 **1**
+- 分区改用 `partitions_tts_16mb.csv`（`factory` 2MB + `voice_data` 4MB）
+- 模组需 **16MB Flash + PSRAM**；音库完整 **xiaoxin**（约 3.82MB）启动时读入 PSRAM
+
+```bash
+cd esp-xiaomao
+python scripts/fetch_tts_assets.py   # 若缺少 lib / xiaoxin.dat
+# sdkconfig: PARTITION_TABLE → partitions_tts_16mb.csv
+idf.py build
+idf.py -p COMx flash                 # 烧 app + voice_data
+```
+
+合并 16MB 镜像示例（`voice_data` 偏移常见 `0x210000`）：
+
+```bash
+python -m esptool --chip esp32 merge_bin -o ../bin/xiaomiao_flash_16MB.bin \
+  --flash_mode dio --flash_freq 40m --flash_size 16MB \
+  0x1000 build/bootloader/bootloader.bin \
+  0x8000 build/partition_table/partition-table.bin \
+  0x10000 build/xiaomiao.bin \
+  0x210000 components/esp_tts_chinese/voice/esp_tts_voice_data_xiaoxin.dat
+```
+
+### 一键烧录（旧 4MB 包，无 TTS）
+
+仓库仍提供无 TTS 的合并镜像（适合未换 Flash / 无 PSRAM 的板子）：
 
 - [`bin/xiaomiao_flash_4MB.bin`](bin/xiaomiao_flash_4MB.bin)
-- [`bin/xiaomiao_flash_4MB.img`](bin/xiaomiao_flash_4MB.img)（内容相同，扩展名不同）
+- [`bin/xiaomiao_flash_4MB.img`](bin/xiaomiao_flash_4MB.img)
 
 用 [Flash 下载工具](https://www.espressif.com/zh-hans/support/download/other-tools)：
 
@@ -315,22 +360,13 @@ esptool.py --chip esp32 -p COMx write_flash 0x10000 bin/xiaomiao.bin
 
 ```bash
 cd esp-xiaomao
+python scripts/fetch_tts_assets.py   # 若缺少 TTS lib / xiaoxin.dat
 idf.py set-target esp32
 idf.py build
-idf.py -p COMx flash monitor
+idf.py -p COMx flash monitor         # 含 voice_data
 ```
 
-将 `COMx` 换成实际串口。更多工程说明见 [`esp-xiaomao/README.md`](esp-xiaomao/README.md)。
-
-重新生成合并镜像示例：
-
-```bash
-python -m esptool --chip esp32 merge_bin -o ../bin/xiaomiao_flash_4MB.bin \
-  --flash_mode dio --flash_freq 40m --flash_size 4MB \
-  0x1000 build/bootloader/bootloader.bin \
-  0x8000 build/partition_table/partition-table.bin \
-  0x10000 build/xiaomiao.bin
-```
+更多工程说明见 [`esp-xiaomao/README.md`](esp-xiaomao/README.md)。
 
 ---
 

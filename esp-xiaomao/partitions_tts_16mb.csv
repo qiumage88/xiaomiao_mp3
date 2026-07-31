@@ -1,0 +1,6 @@
+# Name,   Type, SubType, Offset,  Size, Flags
+# Optional 16MB layout for ebook Chinese TTS (kept as alias of partitions.csv).
+nvs,      data, nvs,     ,        0x6000,
+phy_init, data, phy,     ,        0x1000,
+factory,  app,  factory, ,        2M,
+voice_data, data, fat,   ,        4M,

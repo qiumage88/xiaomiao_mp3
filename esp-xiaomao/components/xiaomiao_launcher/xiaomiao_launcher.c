@@ -10,9 +10,11 @@
 #include "backlight.h"
 #include "board_spi.h"
 #include "board_time.h"
+#include "cpu_power.h"
 #include "disp_idle.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_psram.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -33,6 +35,9 @@
 #include "ui_theme.h"
 #include "xiaomiao_board.h"
 #include "xiaomiao_features.h"
+#if XIAOMIAO_FEATURE_TTS
+#include "xiaomiao_tts.h"
+#endif
 
 static const char *TAG = "launcher";
 
@@ -134,18 +139,24 @@ static void lvgl_task(void *arg)
 
 static void log_heap(const char *where)
 {
-    ESP_LOGI(TAG, "%s: free=%lu largest=%lu min=%lu dma_free=%lu dma_big=%lu",
+    ESP_LOGI(TAG, "%s: free=%lu largest=%lu min=%lu dma_free=%lu dma_big=%lu spiram=%lu",
              where,
              (unsigned long)esp_get_free_heap_size(),
              (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
              (unsigned long)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT),
              (unsigned long)heap_caps_get_free_size(MALLOC_CAP_DMA),
-             (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+             (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_DMA),
+             (unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
 
 void xiaomiao_launcher_start(void)
 {
     ESP_LOGI(TAG, "XiaoMiao launcher");
+    if (esp_psram_is_initialized()) {
+        ESP_LOGI(TAG, "PSRAM ready: %u KB", (unsigned)(esp_psram_get_size() / 1024));
+    } else {
+        ESP_LOGW(TAG, "PSRAM not initialized (module has none, or init failed)");
+    }
     audio_sink_log_heap();
     esp_err_t nvs_ret = nvs_flash_init();
     if (nvs_ret == ESP_ERR_NVS_NO_FREE_PAGES || nvs_ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -180,6 +191,16 @@ void xiaomiao_launcher_start(void)
     log_heap("after audio init");
 #endif
 
+#if XIAOMIAO_FEATURE_TTS
+    {
+        esp_err_t tts_ret = xiaomiao_tts_init();
+        if (tts_ret != ESP_OK) {
+            ESP_LOGW(TAG, "TTS init failed: %s (flash voice_data?)", esp_err_to_name(tts_ret));
+        }
+        log_heap("after tts init");
+    }
+#endif
+
     lv_init();
     lv_port_fs_init();
     lv_port_disp_init(&s_lcd);
@@ -188,6 +209,7 @@ void xiaomiao_launcher_start(void)
     disp_idle_set_auto_blank(app_prefs_get_idle_blank());
     disp_idle_set_timeout_ms((uint32_t)app_prefs_get_idle_sec() * 1000u);
     key_lock_set_timeout_sec(app_prefs_get_key_lock_sec());
+    cpu_power_init();
 
     const esp_timer_create_args_t tick_args = {
         .callback = lvgl_tick_cb,

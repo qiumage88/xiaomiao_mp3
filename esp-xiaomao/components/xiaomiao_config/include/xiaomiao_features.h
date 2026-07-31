@@ -20,6 +20,8 @@
 #define XIAOMIAO_FEATURE_BLUETOOTH   1
 #define XIAOMIAO_FEATURE_I18N        1
 #define XIAOMIAO_FEATURE_THEMES      1
+/** Chinese TTS: set to 1 for full xiaoxin voice in PSRAM (needs 16MB Flash + SPIRAM + assets). */
+#define XIAOMIAO_FEATURE_TTS         0
 
 /* Derived helpers */
 #if XIAOMIAO_FEATURE_MUSIC

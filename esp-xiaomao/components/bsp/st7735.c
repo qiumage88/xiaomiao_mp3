@@ -325,6 +325,7 @@ void st7735_draw_bitmap(st7735_t *lcd, int x, int y, int w, int h, const uint16_
         if (chunk_px > 128) {
             chunk_px = 128;
         }
+        /* LVGL buffer is native RGB565 (LV_COLOR_16_SWAP=0). SPI wants big-endian. */
         for (int i = 0; i < chunk_px; i++) {
             uint16_t c = pixels[px + i];
             line[i * 2] = (uint8_t)(c >> 8);

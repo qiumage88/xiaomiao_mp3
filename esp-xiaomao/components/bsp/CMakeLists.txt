@@ -11,6 +11,7 @@ idf_component_register(
         "disp_idle.c"
         "backlight.c"
         "key_lock.c"
+        "cpu_power.c"
         "lvgl_port/lv_port_disp.c"
         "lvgl_port/lv_port_indev.c"
         "lvgl_port/lv_port_fs.c"
@@ -18,7 +19,7 @@ idf_component_register(
         "."
         "lvgl_port"
     REQUIRES
-        driver fatfs esp_timer lvgl esp_adc xiaomiao_prefs
+        driver fatfs esp_timer lvgl esp_adc esp_hw_support xiaomiao_prefs
 )
 
 target_compile_definitions(${COMPONENT_LIB} PUBLIC

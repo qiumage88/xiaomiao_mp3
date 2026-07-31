@@ -45,6 +45,10 @@ const char *i18n_ebook_read_hint(void) {
 const char *i18n_ebook_set_hint(void) {
     return pick("B确认 A返回", "B OK A Back");
 }
+const char *i18n_ebook_tts(void) { return pick("连续朗读", "Read continuously"); }
+const char *i18n_ebook_tts_stop(void) { return pick("停止朗读", "Stop reading"); }
+const char *i18n_ebook_tts_busy(void) { return pick("朗读中…自动翻页", "Reading…auto-page"); }
+const char *i18n_ebook_tts_fail(void) { return pick("朗读失败", "TTS failed"); }
 const char *i18n_files_title(void) { return pick("文件", "Files"); }
 const char *i18n_files_empty(void) { return pick("空目录", "Empty folder"); }
 const char *i18n_files_hint(void) {

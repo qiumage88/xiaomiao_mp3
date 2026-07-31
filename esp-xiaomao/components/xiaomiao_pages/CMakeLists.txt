@@ -27,6 +27,7 @@ idf_component_register(
         apps_music
         xiaomiao_ebook
         bt_audio
+        xiaomiao_tts
 )
 
 target_compile_definitions(${COMPONENT_LIB} PRIVATE

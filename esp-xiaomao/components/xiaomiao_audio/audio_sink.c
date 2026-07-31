@@ -16,6 +16,9 @@
 #if XIAOMIAO_FEATURE_BT_AUDIO
 #include "bt_a2dp.h"
 #endif
+#if XIAOMIAO_FEATURE_TTS
+#include "xiaomiao_tts.h"
+#endif
 
 static const char *s_tag = "audio_sink";
 static const char *s_nvs_ns = "audio";
@@ -62,6 +65,10 @@ static void sync_playback_route(void)
     if (route_is_bt()) {
         /* Free ~8-12KB I2S DMA while audio goes to BT. */
         pcm5102_deinit();
+#if XIAOMIAO_FEATURE_TTS
+        /* Full TTS voice (~3.8MB PSRAM) fights Bluedroid on ESP32 rev1. */
+        xiaomiao_tts_release_voice();
+#endif
         bt_a2dp_begin_play();
         ESP_LOGI(s_tag, "Audio route -> Bluetooth");
     } else {
@@ -79,9 +86,13 @@ static void audio_sink_conn_cb(bool connected)
     ESP_LOGI(s_tag, "BT %s", connected ? "connected" : "disconnected");
     if (connected) {
         pcm5102_deinit();
-        ESP_LOGI(s_tag, "After BT connect heap free=%lu largest=%lu",
+#if XIAOMIAO_FEATURE_TTS
+        xiaomiao_tts_release_voice();
+#endif
+        ESP_LOGI(s_tag, "After BT connect heap free=%lu largest=%lu spiram=%lu",
                  (unsigned long)esp_get_free_heap_size(),
-                 (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+                 (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
+                 (unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     } else {
         if (s_play_active) {
             /* Local decode already owns the route — rebuild I2S if needed. */

@@ -65,6 +65,7 @@ static esp_bd_addr_t s_peer_bda;
 static char s_peer_name[64];
 static bool s_peer_valid;
 static bool s_media_started;
+static bool s_media_start_pending; /* waiting CHECK/START ACK — never stack cmds */
 static volatile bool s_play_abort;
 static int s_volume_pct = 80;
 static bt_avrcp_cmd_cb_t s_avrcp_cb;
@@ -559,12 +560,14 @@ static void bt_avrc_tg_cb(esp_avrc_tg_cb_event_t event, esp_avrc_tg_cb_param_t *
 
 static void bt_a2dp_media_start(void)
 {
-    if (s_media_started || !bt_a2dp_is_connected()) {
+    if (s_media_started || s_media_start_pending || !bt_a2dp_is_connected()) {
         return;
     }
+    /* Espressif A2DP source: CHECK_SRC_RDY then START only after ACK.
+     * Sending both back-to-back causes "un-acked a2dp cmd" and headset drops. */
+    s_media_start_pending = true;
+    ESP_LOGI(TAG, "A2DP media CHECK_SRC_RDY");
     esp_a2d_media_ctrl(ESP_A2D_MEDIA_CTRL_CHECK_SRC_RDY);
-    esp_a2d_media_ctrl(ESP_A2D_MEDIA_CTRL_START);
-    s_media_started = true;
 }
 
 static void bt_av_sm(uint16_t event, void *param)
@@ -578,6 +581,8 @@ static void bt_av_sm(uint16_t event, void *param)
             memcpy(s_peer_bda, a2d->conn_stat.remote_bda, ESP_BD_ADDR_LEN);
             s_peer_valid = true;
             s_user_disconnect = false;
+            s_media_started = false;
+            s_media_start_pending = false;
             reset_reconnect_backoff();
             cancel_reconnect();
             cancel_reclaim();
@@ -589,6 +594,7 @@ static void bt_av_sm(uint16_t event, void *param)
         } else if (a2d->conn_stat.state == ESP_A2D_CONNECTION_STATE_DISCONNECTED) {
             s_state = BT_A2DP_STATE_DISCONNECTED;
             s_media_started = false;
+            s_media_start_pending = false;
             ring_clear();
             /* During teardown the stack shutdown itself triggers this event —
              * don't re-enter conn_cb or schedule a second reclaim. */
@@ -623,8 +629,39 @@ static void bt_av_sm(uint16_t event, void *param)
         }
         break;
     case ESP_A2D_AUDIO_STATE_EVT:
-        if (a2d->audio_stat.state == ESP_A2D_AUDIO_STATE_STOPPED) {
+        if (a2d->audio_stat.state == ESP_A2D_AUDIO_STATE_STARTED) {
+            s_media_started = true;
+            s_media_start_pending = false;
+            ESP_LOGI(TAG, "A2DP audio started");
+        } else if (a2d->audio_stat.state == ESP_A2D_AUDIO_STATE_STOPPED ||
+                   a2d->audio_stat.state == ESP_A2D_AUDIO_STATE_REMOTE_SUSPEND) {
             s_media_started = false;
+            s_media_start_pending = false;
+            ESP_LOGI(TAG, "A2DP audio stopped/suspend");
+        }
+        break;
+    case ESP_A2D_MEDIA_CTRL_ACK_EVT:
+        if (a2d->media_ctrl_stat.cmd == ESP_A2D_MEDIA_CTRL_CHECK_SRC_RDY) {
+            if (a2d->media_ctrl_stat.status == ESP_A2D_MEDIA_CTRL_ACK_SUCCESS) {
+                ESP_LOGI(TAG, "A2DP CHECK ok -> START");
+                esp_a2d_media_ctrl(ESP_A2D_MEDIA_CTRL_START);
+            } else {
+                ESP_LOGW(TAG, "A2DP CHECK failed status=%d",
+                         (int)a2d->media_ctrl_stat.status);
+                s_media_start_pending = false;
+            }
+        } else if (a2d->media_ctrl_stat.cmd == ESP_A2D_MEDIA_CTRL_START) {
+            s_media_start_pending = false;
+            if (a2d->media_ctrl_stat.status == ESP_A2D_MEDIA_CTRL_ACK_SUCCESS) {
+                s_media_started = true;
+                ESP_LOGI(TAG, "A2DP START ack ok");
+            } else {
+                ESP_LOGW(TAG, "A2DP START failed status=%d",
+                         (int)a2d->media_ctrl_stat.status);
+            }
+        } else if (a2d->media_ctrl_stat.cmd == ESP_A2D_MEDIA_CTRL_STOP) {
+            s_media_started = false;
+            s_media_start_pending = false;
         }
         break;
     default:
@@ -871,6 +908,7 @@ static esp_err_t bt_stack_teardown(void)
 
     s_tearing_down = true;
     s_media_started = false;
+    s_media_start_pending = false;
     s_play_abort = true;
     ring_clear();
 
@@ -1166,6 +1204,7 @@ void bt_a2dp_begin_play(void)
     ring_clear();
     /* Media starts after write_pcm pre-fills the ring (avoids silence gaps). */
     s_media_started = false;
+    s_media_start_pending = false;
 #if BT_RING_WATER_DEBUG
     s_ring_log_last_us = 0;
     s_ring_samples = 0;
@@ -1187,6 +1226,7 @@ void bt_a2dp_begin_play(void)
 void bt_a2dp_stop_play(void)
 {
     s_play_abort = true;
+    s_media_start_pending = false;
     if (s_media_started) {
         esp_a2d_media_ctrl(ESP_A2D_MEDIA_CTRL_STOP);
         s_media_started = false;
@@ -1249,7 +1289,7 @@ esp_err_t bt_a2dp_write_pcm(const void *data, size_t len, uint32_t timeout_ms)
 
         while (bt_ring_free_bytes() < chunk && !s_play_abort) {
             /* Ring full before prefill: must start media or we deadlock (no drain). */
-            if (!s_media_started) {
+            if (!s_media_started && !s_media_start_pending) {
                 bt_a2dp_media_start();
             }
             now = xTaskGetTickCount();
@@ -1296,7 +1336,8 @@ esp_err_t bt_a2dp_write_pcm(const void *data, size_t len, uint32_t timeout_ms)
         sent += chunk;
 
         /* Start A2DP only after the ring has enough PCM to avoid silence gaps. */
-        if (!s_media_started && bt_ring_used_bytes() >= BT_PREFILL_BYTES) {
+        if (!s_media_started && !s_media_start_pending &&
+            bt_ring_used_bytes() >= BT_PREFILL_BYTES) {
             bt_punch_sbc_hole();
             bt_a2dp_media_start();
         }

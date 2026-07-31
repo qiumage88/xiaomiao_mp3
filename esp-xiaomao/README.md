@@ -43,6 +43,9 @@
 
 需要安装 [ESP-IDF v5.x](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/)。
 
+默认：**4MB Flash**，电子书 TTS **关闭**（`XIAOMIAO_FEATURE_TTS=0`）。  
+启用 TTS 须换 **16MB** Flash，见仓库根目录 README「启用电子书 TTS」。
+
 ```bash
 cd esp-xiaomao
 idf.py set-target esp32

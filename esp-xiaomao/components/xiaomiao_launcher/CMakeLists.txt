@@ -9,6 +9,7 @@ idf_component_register(
         bsp
         nvs_flash
         esp_timer
+        esp_psram
         fatfs
         xiaomiao_config
         xiaomiao_prefs
@@ -16,4 +17,5 @@ idf_component_register(
         xiaomiao_pages
         xiaomiao_audio
         apps_music
+        xiaomiao_tts
 )
