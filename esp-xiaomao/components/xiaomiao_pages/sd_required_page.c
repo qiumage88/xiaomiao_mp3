@@ -36,6 +36,9 @@ bool page_needs_sd_card(uint32_t page_id)
     case PAGE_LIST:
     case PAGE_EBOOK:
     case PAGE_FILES:
+    case PAGE_VOCAB:
+    case PAGE_IDIOM:
+    case PAGE_POEM:
         return true;
     default:
         return false;

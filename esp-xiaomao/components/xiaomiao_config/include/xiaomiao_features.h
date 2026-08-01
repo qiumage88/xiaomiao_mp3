@@ -14,13 +14,25 @@
 #define XIAOMIAO_FEATURE_ABOUT       1
 #define XIAOMIAO_FEATURE_EBOOK       1
 #define XIAOMIAO_FEATURE_FILES       1
+/** Daily flashcards (SD vocab TSV files). */
+#define XIAOMIAO_FEATURE_VOCAB       1
+/** Daily Chinese idioms (成语斩). */
+#define XIAOMIAO_FEATURE_IDIOM       1
+/** Daily Tang/Song poems (诗词斩). */
+#define XIAOMIAO_FEATURE_POEM        1
+
+#if XIAOMIAO_FEATURE_VOCAB || XIAOMIAO_FEATURE_IDIOM || XIAOMIAO_FEATURE_POEM
+#define XIAOMIAO_FEATURE_DAILY_CUT   1
+#else
+#define XIAOMIAO_FEATURE_DAILY_CUT   0
+#endif
 
 /* ---- Subsystems ---- */
 #define XIAOMIAO_FEATURE_AUDIO       1
 #define XIAOMIAO_FEATURE_BLUETOOTH   1
 #define XIAOMIAO_FEATURE_I18N        1
 #define XIAOMIAO_FEATURE_THEMES      1
-/** Chinese TTS: set to 1 for full xiaoxin voice in PSRAM (needs 16MB Flash + SPIRAM + assets). */
+/** Chinese TTS (ebook read-aloud). Disabled — use SD recite MP3s instead. */
 #define XIAOMIAO_FEATURE_TTS         0
 
 /* Derived helpers */

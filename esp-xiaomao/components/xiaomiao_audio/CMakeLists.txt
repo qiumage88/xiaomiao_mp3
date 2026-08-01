@@ -7,5 +7,4 @@ idf_component_register(
         nvs_flash
         xiaomiao_config
         bt_audio
-        xiaomiao_tts
 )

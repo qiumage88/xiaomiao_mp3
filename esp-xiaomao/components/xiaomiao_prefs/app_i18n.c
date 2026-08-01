@@ -16,6 +16,122 @@ const char *i18n_menu_sensors(void) { return pick("传感器", "Sensors"); }
 const char *i18n_menu_about(void) { return pick("关于", "About"); }
 const char *i18n_menu_ebook(void) { return pick("电子书", "Ebook"); }
 const char *i18n_menu_files(void) { return pick("文件", "Files"); }
+const char *i18n_menu_daily_cut(void) { return pick("每日一斩", "Daily Cut"); }
+const char *i18n_menu_vocab(void) { return pick("单词斩", "Vocab"); }
+const char *i18n_menu_idiom(void) { return pick("成语斩", "Idiom"); }
+const char *i18n_menu_poem(void) { return pick("诗词斩", "Poem"); }
+const char *i18n_daily_cut_title(void) { return pick("每日一斩", "Daily Cut"); }
+const char *i18n_vocab_title(void) { return pick("单词斩", "Vocab"); }
+const char *i18n_vocab_empty(void) {
+    return pick("无词库\n请将等级.tsv放入\n/sdcard/vocab", "No deck\nPut level.tsv in\n/sdcard/vocab");
+}
+const char *i18n_vocab_done(void) { return pick("今日完成!", "Done today!"); }
+const char *i18n_vocab_total(void) { return pick("累计认识", "Total known"); }
+const char *i18n_vocab_meaning(void) { return pick("释义", "Meaning"); }
+const char *i18n_vocab_meaning_hidden(void) {
+    return pick("释义：点 B 查看", "Meaning: press B");
+}
+const char *i18n_vocab_hint_front(void) {
+    return pick("B释义 左美 右英", "B mean L US R UK");
+}
+const char *i18n_vocab_hint_back(void) {
+    return pick("上认识 下再看", "Up OK Dn again");
+}
+const char *i18n_vocab_hint_done(void) {
+    return pick("A返回选难度", "A back to levels");
+}
+const char *i18n_vocab_hint_levels(void) {
+    return pick("UP/DN选难度 B开始", "UP/DN level B start");
+}
+const char *i18n_vocab_no_wav(void) {
+    return pick("无读音 vocab/audio/", "No audio in vocab/audio/");
+}
+const char *i18n_vocab_no_us(void) { return pick("无美式读音", "No US audio"); }
+const char *i18n_vocab_no_uk(void) { return pick("无英式读音", "No UK audio"); }
+const char *i18n_vocab_lv_primary(void) { return pick("小学", "Primary"); }
+const char *i18n_vocab_lv_junior(void) { return pick("初中", "Junior"); }
+const char *i18n_vocab_lv_senior(void) { return pick("高中", "Senior"); }
+const char *i18n_vocab_lv_cet4(void) { return pick("四级", "CET-4"); }
+const char *i18n_vocab_lv_cet6(void) { return pick("六级", "CET-6"); }
+const char *i18n_vocab_summary_title(void) { return pick("今日斩词战绩", "Today's result"); }
+const char *i18n_vocab_summary_hint(void) {
+    return pick("B/A返回 5秒后自动", "B/A back · auto 5s");
+}
+const char *i18n_vocab_rank_noob(void) { return pick("斩词菜鸟", "Vocab Rookie"); }
+const char *i18n_vocab_rank_entry(void) { return pick("斩词入门", "Vocab Beginner"); }
+const char *i18n_vocab_rank_pro(void) { return pick("斩词精通", "Vocab Expert"); }
+const char *i18n_vocab_rank_master(void) { return pick("斩词宗师", "Vocab Master"); }
+const char *i18n_vocab_rank_king(void) { return pick("斩词王者", "Vocab King"); }
+const char *i18n_vocab_rank_name(uint8_t rank)
+{
+    switch (rank) {
+    case APP_VOCAB_RANK_ENTRY:  return i18n_vocab_rank_entry();
+    case APP_VOCAB_RANK_PRO:    return i18n_vocab_rank_pro();
+    case APP_VOCAB_RANK_MASTER: return i18n_vocab_rank_master();
+    case APP_VOCAB_RANK_KING:   return i18n_vocab_rank_king();
+    case APP_VOCAB_RANK_NOOB:
+    default:                    return i18n_vocab_rank_noob();
+    }
+}
+const char *i18n_vocab_set_title(void) { return pick("单词设置", "Vocab Set"); }
+const char *i18n_vocab_set_level(void) { return pick("难度等级", "Level"); }
+const char *i18n_vocab_set_order(void) { return pick("阅读顺序", "Order"); }
+const char *i18n_vocab_set_daily(void) { return pick("每日斩词", "Daily N"); }
+const char *i18n_vocab_set_accent(void) { return pick("默认口音", "Accent"); }
+const char *i18n_vocab_accent_uk(void) { return pick("英式", "UK"); }
+const char *i18n_vocab_accent_us(void) { return pick("美式", "US"); }
+const char *i18n_vocab_order_shuf(void) { return pick("乱序", "Shuffle"); }
+const char *i18n_vocab_order_seq(void) { return pick("顺序", "Sequential"); }
+const char *i18n_vocab_career_total(void) { return pick("生涯认识", "Career known"); }
+const char *i18n_vocab_career_days(void) { return pick("学习天数", "Study days"); }
+const char *i18n_vocab_career_known(void) { return pick("认识", " known"); }
+const char *i18n_set_vocab(void) { return pick("单词设置", "Vocab"); }
+const char *i18n_idiom_title(void) { return pick("成语斩", "Idiom"); }
+const char *i18n_idiom_empty(void) {
+    return pick("无词库\n请放入\n/sdcard/idiom", "No deck\nPut files in\n/sdcard/idiom");
+}
+const char *i18n_idiom_done(void) { return pick("今日完成!", "Done today!"); }
+const char *i18n_idiom_hint_front(void) {
+    return pick("B释义 左朗诵 A退", "B:mean L:audio A:back");
+}
+const char *i18n_idiom_hint_back(void) {
+    return pick("右翻页 上认识 下再看", "R:page Up:know Down:again");
+}
+const char *i18n_idiom_hint_done(void) { return pick("A返回菜单", "A:menu"); }
+const char *i18n_idiom_no_audio(void) { return pick("无朗诵音频", "No audio"); }
+const char *i18n_idiom_summary_title(void) { return pick("今日成语战绩", "Idiom result"); }
+const char *i18n_idiom_summary_hint(void) {
+    return pick("5秒后返回 或按键", "Back in 5s / key");
+}
+const char *i18n_idiom_meaning_hidden(void) {
+    return pick("释义：点 B 查看", "Meaning: press B");
+}
+const char *i18n_poem_title(void) { return pick("诗词斩", "Poem"); }
+const char *i18n_poem_empty(void) {
+    return pick("无词库\n请放入\n/sdcard/poem", "No deck\nPut files in\n/sdcard/poem");
+}
+const char *i18n_poem_done(void) { return pick("今日已斩!", "Done today!"); }
+const char *i18n_poem_hint(void) {
+    return pick("B译文 下翻页 左朗诵 上掌握", "B:trans D:page L:audio Up:ok");
+}
+const char *i18n_poem_hint_trans(void) {
+    return pick("B赏析 下翻页 左朗诵 A退", "B:note D:page L:audio A:back");
+}
+const char *i18n_poem_hint_note(void) {
+    return pick("B原文 下翻页 上掌握 A退", "B:body D:page Up:ok A:back");
+}
+const char *i18n_poem_hint_done(void) { return pick("A返回菜单", "A:menu"); }
+const char *i18n_poem_view_body(void) { return pick("原文", "Text"); }
+const char *i18n_poem_view_trans(void) { return pick("白话", "Vern."); }
+const char *i18n_poem_view_note(void) { return pick("赏析", "Note"); }
+const char *i18n_poem_note_hidden(void) {
+    return pick("暂无内容 按B切换", "Empty — press B");
+}
+const char *i18n_poem_no_audio(void) { return pick("无朗诵音频", "No audio"); }
+const char *i18n_poem_summary_title(void) { return pick("今日诗词战绩", "Poem result"); }
+const char *i18n_poem_summary_hint(void) {
+    return pick("5秒后返回 或按键", "Back in 5s / key");
+}
 const char *i18n_ebook_title(void) { return pick("电子书", "Ebook"); }
 const char *i18n_ebook_empty(void) {
     return pick("无书籍\n请将 .txt 放入\n/sdcard/book", "No books\nPut .txt in\n/sdcard/book");
@@ -45,10 +161,6 @@ const char *i18n_ebook_read_hint(void) {
 const char *i18n_ebook_set_hint(void) {
     return pick("B确认 A返回", "B OK A Back");
 }
-const char *i18n_ebook_tts(void) { return pick("连续朗读", "Read continuously"); }
-const char *i18n_ebook_tts_stop(void) { return pick("停止朗读", "Stop reading"); }
-const char *i18n_ebook_tts_busy(void) { return pick("朗读中…自动翻页", "Reading…auto-page"); }
-const char *i18n_ebook_tts_fail(void) { return pick("朗读失败", "TTS failed"); }
 const char *i18n_files_title(void) { return pick("文件", "Files"); }
 const char *i18n_files_empty(void) { return pick("空目录", "Empty folder"); }
 const char *i18n_files_hint(void) {

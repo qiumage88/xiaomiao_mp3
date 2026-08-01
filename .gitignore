@@ -34,3 +34,16 @@ tmp/
 image/wx.jpg
 
 esp-xiaomao/tools/simsun.ttf
+esp-xiaomao/tools/_vocab_json/
+esp-xiaomao/tools/_idiom_poem_cache/
+esp-xiaomao/tools/fonts/
+esp-xiaomao/tools/_reencode*.log
+esp-xiaomao/tools/_recite_fetch.log
+esp-xiaomao/build_espeak_log.txt
+
+# Large generated SD media (keep TSV; fetch MP3s with tools/*.py)
+esp-xiaomao/sd_template/**/audio/
+
+# Unused / huge optional TTS trees (FEATURE_TTS=0)
+esp-xiaomao/components/espeak_ng/
+esp-xiaomao/components/esp_tts_chinese/voice/*.dat

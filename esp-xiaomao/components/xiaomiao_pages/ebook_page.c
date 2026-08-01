@@ -20,10 +20,6 @@
 #include "txt_decoder.h"
 #include "ui_theme.h"
 #include "xiaomiao_board.h"
-#include "xiaomiao_features.h"
-#if XIAOMIAO_FEATURE_TTS
-#include "xiaomiao_tts.h"
-#endif
 
 #include <sys/stat.h>
 
@@ -45,9 +41,6 @@ typedef enum {
 
 typedef enum {
     EBOOK_SET_ENCODING = 0,
-#if XIAOMIAO_FEATURE_TTS
-    EBOOK_SET_TTS,
-#endif
     EBOOK_SET_SCAN_CH,
     EBOOK_SET_OPEN_CH,
     EBOOK_SET_ADD_BM,
@@ -84,11 +77,6 @@ static uint8_t s_page_sp;
 static uint32_t s_ch_count;
 static uint32_t s_ch_sel;
 static uint32_t s_ch_top;
-
-#if XIAOMIAO_FEATURE_TTS
-/** Continuous read-aloud: auto page-turn after each page finishes. */
-static bool s_tts_auto;
-#endif
 
 static const char *current_book_name(void)
 {
@@ -345,15 +333,7 @@ static void refresh_reader(void)
 {
     lv_label_set_text(s_hdr_title, s_files[s_sel].name);
     refresh_reader_progress();
-#if XIAOMIAO_FEATURE_TTS
-    if (s_tts_auto) {
-        lv_label_set_text(s_hint, i18n_ebook_tts_busy());
-    } else {
-        refresh_reader_chapter_hint();
-    }
-#else
     refresh_reader_chapter_hint();
-#endif
     lv_obj_clear_flag(s_text, LV_OBJ_FLAG_HIDDEN);
 
     for (uint32_t i = 0; i < EBOOK_LIST_ROWS; i++) {
@@ -386,15 +366,6 @@ static void setting_label(uint32_t id, char *line, size_t line_len,
                  i18n_ebook_encoding(),
                  txt_encoding_name(prefs_to_txt_enc()));
         break;
-#if XIAOMIAO_FEATURE_TTS
-    case EBOOK_SET_TTS:
-        if (xiaomiao_tts_is_playing() || s_tts_auto) {
-            snprintf(line, line_len, "%s", i18n_ebook_tts_stop());
-        } else {
-            snprintf(line, line_len, "%s", i18n_ebook_tts());
-        }
-        break;
-#endif
     case EBOOK_SET_SCAN_CH:
         snprintf(line, line_len, "%s", i18n_ebook_scan_ch());
         break;
@@ -554,10 +525,6 @@ static void open_book(void)
 
 static void close_book(void)
 {
-#if XIAOMIAO_FEATURE_TTS
-    s_tts_auto = false;
-    xiaomiao_tts_stop();
-#endif
     chapters_reset();
     if (s_decoder_open) {
         save_progress();
@@ -582,94 +549,8 @@ static void leave_settings(void)
     refresh_reader();
 }
 
-#if XIAOMIAO_FEATURE_TTS
-static void ebook_tts_stop_auto(void)
-{
-    s_tts_auto = false;
-    xiaomiao_tts_stop();
-    (void)xiaomiao_tts_take_finished();
-}
-
-/** Advance one page like DOWN. Returns false at end of book. */
-static bool ebook_page_forward(void)
-{
-    if (!s_decoder_open) {
-        return false;
-    }
-    if (s_page_file_len > 0
-        && s_read_offset + s_page_file_len < s_decoder.file_size) {
-        page_stack_push(s_read_offset);
-        s_read_offset += s_page_file_len;
-        refresh_reader();
-        save_progress();
-        return true;
-    }
-    if (s_page_file_len > 0
-        && s_read_offset + s_page_file_len >= s_decoder.file_size
-        && s_read_offset < s_decoder.file_size) {
-        page_stack_push(s_read_offset);
-        s_read_offset = s_decoder.file_size;
-        refresh_reader();
-        save_progress();
-        return false;
-    }
-    return false;
-}
-
-static void ebook_tts_speak_current_page(void)
-{
-    if (!xiaomiao_tts_ready() || !s_decoder_open || !s_decoder.text_buf[0]) {
-        ebook_tts_stop_auto();
-        return;
-    }
-    if (xiaomiao_tts_speak(s_decoder.text_buf) != ESP_OK) {
-        ebook_tts_stop_auto();
-        if (s_mode == EBOOK_MODE_READ) {
-            lv_label_set_text(s_hint, i18n_ebook_tts_fail());
-        }
-        return;
-    }
-    s_tts_auto = true;
-    if (s_mode == EBOOK_MODE_READ) {
-        lv_label_set_text(s_hint, i18n_ebook_tts_busy());
-    }
-}
-
-static void ebook_page_update(void)
-{
-    if (!s_tts_auto) {
-        (void)xiaomiao_tts_take_finished();
-        return;
-    }
-    if (!xiaomiao_tts_take_finished()) {
-        return;
-    }
-    /* Page finished — flip and continue in the background. */
-    if (!ebook_page_forward()) {
-        s_tts_auto = false;
-        if (s_mode == EBOOK_MODE_READ) {
-            refresh_reader_chapter_hint();
-        } else if (s_mode == EBOOK_MODE_SETTINGS) {
-            refresh_settings();
-        }
-        return;
-    }
-    if (!s_decoder.text_buf[0] || s_page_file_len == 0) {
-        s_tts_auto = false;
-        return;
-    }
-    ebook_tts_speak_current_page();
-    if (s_mode == EBOOK_MODE_SETTINGS) {
-        refresh_settings();
-    }
-}
-#endif
-
 static void toggle_encoding(void)
 {
-#if XIAOMIAO_FEATURE_TTS
-    ebook_tts_stop_auto();
-#endif
     txt_encoding_t next = txt_encoding_next(prefs_to_txt_enc());
     app_prefs_set_txt_encoding(next == TXT_ENC_GBK ? APP_TXT_ENC_GBK : APP_TXT_ENC_UTF8);
     apply_decoder_encoding();
@@ -758,30 +639,6 @@ static void settings_activate(void)
     case EBOOK_SET_ENCODING:
         toggle_encoding();
         break;
-#if XIAOMIAO_FEATURE_TTS
-    case EBOOK_SET_TTS:
-        if (xiaomiao_tts_is_playing() || s_tts_auto) {
-            ebook_tts_stop_auto();
-            refresh_settings();
-            lv_label_set_text(s_hint, i18n_ebook_tts_stop());
-        } else if (!xiaomiao_tts_ready()) {
-            refresh_settings();
-            lv_label_set_text(s_hint, i18n_ebook_tts_fail());
-        } else if (!s_decoder.text_buf[0]) {
-            refresh_settings();
-            lv_label_set_text(s_hint, i18n_ebook_tts_fail());
-        } else {
-            /* Start continuous read; return to reader so pages can flip. */
-            ebook_tts_speak_current_page();
-            if (s_tts_auto) {
-                leave_settings();
-            } else {
-                refresh_settings();
-                lv_label_set_text(s_hint, i18n_ebook_tts_fail());
-            }
-        }
-        break;
-#endif
     case EBOOK_SET_SCAN_CH:
         do_scan_chapters();
         break;
@@ -923,9 +780,6 @@ void ebook_page_build(void)
     page_stack_clear();
     s_files = NULL;
     s_ch_count = 0;
-#if XIAOMIAO_FEATURE_TTS
-    s_tts_auto = false;
-#endif
 }
 
 static void destroy_ui(void)
@@ -1043,9 +897,6 @@ void ebook_page_on_key(uint32_t key)
     if (s_mode == EBOOK_MODE_READ) {
         switch (key) {
         case LV_KEY_UP: {
-#if XIAOMIAO_FEATURE_TTS
-            ebook_tts_stop_auto();
-#endif
             uint32_t prev = 0;
             if (page_stack_pop(&prev)) {
                 s_read_offset = prev;
@@ -1055,10 +906,6 @@ void ebook_page_on_key(uint32_t key)
             break;
         }
         case LV_KEY_DOWN:
-#if XIAOMIAO_FEATURE_TTS
-            ebook_tts_stop_auto();
-            (void)ebook_page_forward();
-#else
             if (s_page_file_len > 0
                 && s_read_offset + s_page_file_len < s_decoder.file_size) {
                 page_stack_push(s_read_offset);
@@ -1074,7 +921,6 @@ void ebook_page_on_key(uint32_t key)
                 refresh_reader();
                 save_progress();
             }
-#endif
             break;
         case LV_KEY_ENTER:
             enter_settings();
@@ -1124,10 +970,6 @@ void ebook_page_on_key(uint32_t key)
 const page_interface_t page_ebook_interface = {
     .id = PAGE_EBOOK,
     .init = ebook_page_enter,
-#if XIAOMIAO_FEATURE_TTS
-    .update = ebook_page_update,
-#else
     .update = NULL,
-#endif
     .exit = ebook_page_exit,
 };

@@ -26,6 +26,14 @@
 #define XIAOMIAO_MUSIC_DIR      "/sdcard/music"
 #define XIAOMIAO_LYRICS_DIR     "/sdcard/lyrics"
 #define XIAOMIAO_BOOK_DIR       "/sdcard/book"
+#define XIAOMIAO_VOCAB_DIR      "/sdcard/vocab"
+#define XIAOMIAO_VOCAB_AUDIO_DIR "/sdcard/vocab/audio"
+#define XIAOMIAO_VOCAB_AUDIO_US_DIR "/sdcard/vocab/audio/us"
+#define XIAOMIAO_VOCAB_AUDIO_UK_DIR "/sdcard/vocab/audio/uk"
+#define XIAOMIAO_IDIOM_DIR      "/sdcard/idiom"
+#define XIAOMIAO_IDIOM_AUDIO_DIR "/sdcard/idiom/audio"
+#define XIAOMIAO_POEM_DIR       "/sdcard/poem"
+#define XIAOMIAO_POEM_AUDIO_DIR "/sdcard/poem/audio"
 #define XIAOMIAO_SD_INIT_FREQ_KHZ  400    /* 初始化探测速率 */
 #define XIAOMIAO_SD_RUN_FREQ_KHZ   15000  /* 12MHz caused CRC retries & timeouts on some cards */
 

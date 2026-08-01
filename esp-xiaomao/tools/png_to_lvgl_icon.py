@@ -23,8 +23,8 @@ def png_to_alpha1_map(path: Path, size: int, alpha_threshold: int = 64) -> tuple
         byte = 0
         for x in range(size):
             r, g, b, a = img.getpixel((x, y))
-            lum = (r + g + b) // 3
-            on = a > alpha_threshold and lum > 24
+            # Use alpha as silhouette so black icons on transparent still convert.
+            on = a > alpha_threshold
             if on:
                 byte |= 1 << bit
             bit -= 1

@@ -33,7 +33,12 @@ typedef struct {
 #define PAGE_SD_REQUIRED  10
 #define PAGE_FILES        11
 #define PAGE_BLUETOOTH    12
-#define PAGE_MAX_ID       13
+#define PAGE_VOCAB        13
+#define PAGE_VOCAB_SETTINGS 14
+#define PAGE_IDIOM        15
+#define PAGE_POEM         16
+#define PAGE_DAILY_CUT    17
+#define PAGE_MAX_ID       18
 
 #define PAGE_HISTORY_MAX_DEPTH 8
 

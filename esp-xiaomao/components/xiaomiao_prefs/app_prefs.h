@@ -60,3 +60,111 @@ void app_prefs_ebook_set_progress(const char *name, uint32_t offset);
 bool app_prefs_ebook_get_bookmark(const char *name, uint32_t *offset_out);
 void app_prefs_ebook_set_bookmark(const char *name, uint32_t offset);
 void app_prefs_ebook_clear_bookmark(const char *name);
+
+/** Vocab (单词斩) levels. */
+typedef enum {
+    APP_VOCAB_PRIMARY = 0, /* 小学 */
+    APP_VOCAB_JUNIOR,      /* 初中 */
+    APP_VOCAB_SENIOR,      /* 高中 */
+    APP_VOCAB_CET4,        /* 四级 */
+    APP_VOCAB_CET6,        /* 六级 */
+    APP_VOCAB_LEVEL_COUNT,
+} app_vocab_level_t;
+
+/** Max words assignable in one day (array capacity). */
+#define APP_VOCAB_DAILY_N_MAX 100
+/** Number of selectable daily quotas (10 / 20 / 50 / 75 / 100). */
+#define APP_VOCAB_DAILY_TIER_COUNT 5
+
+typedef enum {
+    APP_VOCAB_ORDER_SHUFFLE = 0, /* shuffle deck + daily random */
+    APP_VOCAB_ORDER_SEQ,         /* sequential ordered deck */
+} app_vocab_order_t;
+
+/** Default spoken accent for auto-play (manual L/R can still switch). */
+typedef enum {
+    APP_VOCAB_ACCENT_UK = 0, /* British */
+    APP_VOCAB_ACCENT_US,     /* American — factory default */
+} app_vocab_accent_t;
+
+typedef struct {
+    uint16_t yday;                         /* calendar key for "today" */
+    uint16_t total_known;                  /* lifetime “认识” count for this level */
+    uint16_t today_ok;                     /* known today */
+    uint16_t today_count;                  /* assigned today (≤ APP_VOCAB_DAILY_N_MAX) */
+    uint16_t indices[APP_VOCAB_DAILY_N_MAX]; /* word indices in deck */
+    uint8_t done[APP_VOCAB_DAILY_N_MAX];   /* 0 pending, 1 known */
+    uint32_t rng;                          /* shuffle state */
+    uint16_t seq_pos;                      /* next word index for sequential mode */
+    uint16_t days_studied;                 /* days with at least one “认识” */
+} app_vocab_progress_t;
+
+typedef struct {
+    uint32_t total_known;                  /* sum across levels */
+    uint16_t days_studied;                 /* max days_studied across levels */
+    uint16_t known_by_level[APP_VOCAB_LEVEL_COUNT];
+} app_vocab_career_t;
+
+typedef enum {
+    APP_VOCAB_RANK_NOOB = 0,   /* 斩词菜鸟 */
+    APP_VOCAB_RANK_ENTRY,      /* 斩词入门 */
+    APP_VOCAB_RANK_PRO,        /* 斩词精通 */
+    APP_VOCAB_RANK_MASTER,     /* 斩词宗师 */
+    APP_VOCAB_RANK_KING,       /* 斩词王者 */
+    APP_VOCAB_RANK_COUNT,
+} app_vocab_rank_t;
+
+/** Rank from lifetime known count for one level. */
+app_vocab_rank_t app_prefs_vocab_rank_of(uint16_t known);
+/** Min known count to reach this rank (KING uses last threshold). */
+uint16_t app_prefs_vocab_rank_threshold(app_vocab_rank_t rank);
+
+app_vocab_level_t app_prefs_vocab_get_level(void);
+void app_prefs_vocab_set_level(app_vocab_level_t level);
+
+app_vocab_order_t app_prefs_vocab_get_order(void);
+void app_prefs_vocab_set_order(app_vocab_order_t order);
+
+app_vocab_accent_t app_prefs_vocab_get_accent(void);
+void app_prefs_vocab_set_accent(app_vocab_accent_t accent);
+
+/** Daily quota tier index 0..4 → 10 / 20 / 50 / 75 / 100. */
+uint8_t app_prefs_vocab_get_daily_tier(void);
+void app_prefs_vocab_set_daily_tier(uint8_t tier);
+/** Resolved daily word count from current tier (clamped). */
+uint16_t app_prefs_vocab_get_daily_n(void);
+uint16_t app_prefs_vocab_daily_n_of_tier(uint8_t tier);
+
+void app_prefs_vocab_get_progress(app_vocab_level_t level, app_vocab_progress_t *out);
+void app_prefs_vocab_set_progress(app_vocab_level_t level, const app_vocab_progress_t *in);
+void app_prefs_vocab_get_career(app_vocab_career_t *out);
+
+#define APP_IDIOM_DAILY_N 5
+#define APP_POEM_DAILY_N  1
+
+typedef struct {
+    uint16_t yday;
+    uint16_t total_known;
+    uint16_t today_ok;
+    uint16_t today_count;
+    uint16_t indices[APP_IDIOM_DAILY_N];
+    uint8_t done[APP_IDIOM_DAILY_N];
+    uint32_t rng;
+    uint16_t days_studied;
+} app_idiom_progress_t;
+
+typedef struct {
+    uint16_t yday;
+    uint16_t total_known;
+    uint16_t today_ok;
+    uint16_t today_count;
+    uint16_t indices[APP_POEM_DAILY_N];
+    uint8_t done[APP_POEM_DAILY_N];
+    uint32_t rng;
+    uint16_t days_studied;
+} app_poem_progress_t;
+
+void app_prefs_idiom_get_progress(app_idiom_progress_t *out);
+void app_prefs_idiom_set_progress(const app_idiom_progress_t *in);
+void app_prefs_poem_get_progress(app_poem_progress_t *out);
+void app_prefs_poem_set_progress(const app_poem_progress_t *in);

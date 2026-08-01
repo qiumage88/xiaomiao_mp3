@@ -15,6 +15,14 @@ static bool s_idle_blank = true;
 static uint16_t s_idle_sec = 60;
 static uint16_t s_key_lock_sec = 0;
 static uint8_t s_brightness = 80;
+static app_vocab_level_t s_vocab_level = APP_VOCAB_PRIMARY;
+static app_vocab_order_t s_vocab_order = APP_VOCAB_ORDER_SHUFFLE;
+static app_vocab_accent_t s_vocab_accent = APP_VOCAB_ACCENT_US;
+static uint8_t s_vocab_daily_tier = 1; /* default 20 words */
+
+static const uint16_t s_vocab_daily_tiers[APP_VOCAB_DAILY_TIER_COUNT] = {
+    10, 20, 50, 75, 100,
+};
 
 #define EBOOK_SLOT_MAX   8
 #define EBOOK_NAME_MAX   40
@@ -178,6 +186,18 @@ void app_prefs_load(void)
             val = 100;
         }
         s_brightness = val;
+    }
+    if (nvs_get_u8(h, "vb_lvl", &val) == ESP_OK && val < APP_VOCAB_LEVEL_COUNT) {
+        s_vocab_level = (app_vocab_level_t)val;
+    }
+    if (nvs_get_u8(h, "vb_ord", &val) == ESP_OK && val <= APP_VOCAB_ORDER_SEQ) {
+        s_vocab_order = (app_vocab_order_t)val;
+    }
+    if (nvs_get_u8(h, "vb_acc", &val) == ESP_OK && val <= APP_VOCAB_ACCENT_US) {
+        s_vocab_accent = (app_vocab_accent_t)val;
+    }
+    if (nvs_get_u8(h, "vb_dn", &val) == ESP_OK && val < APP_VOCAB_DAILY_TIER_COUNT) {
+        s_vocab_daily_tier = val;
     }
     nvs_close(h);
 }
@@ -368,4 +388,234 @@ void app_prefs_ebook_clear_bookmark(const char *name)
     }
     memset(&tbl.slots[idx], 0, sizeof(tbl.slots[idx]));
     ebook_table_save("eb_bm", &tbl);
+}
+
+static const char *vocab_nvs_key(app_vocab_level_t level)
+{
+    switch (level) {
+    case APP_VOCAB_PRIMARY: return "vb_pri";
+    case APP_VOCAB_JUNIOR:  return "vb_jun";
+    case APP_VOCAB_SENIOR:  return "vb_sen";
+    case APP_VOCAB_CET4:    return "vb_c4";
+    case APP_VOCAB_CET6:    return "vb_c6";
+    default:                return "vb_pri";
+    }
+}
+
+app_vocab_level_t app_prefs_vocab_get_level(void)
+{
+    return s_vocab_level;
+}
+
+void app_prefs_vocab_set_level(app_vocab_level_t level)
+{
+    if (level >= APP_VOCAB_LEVEL_COUNT) {
+        return;
+    }
+    s_vocab_level = level;
+    prefs_save_u8("vb_lvl", (uint8_t)level);
+}
+
+app_vocab_order_t app_prefs_vocab_get_order(void)
+{
+    return s_vocab_order;
+}
+
+void app_prefs_vocab_set_order(app_vocab_order_t order)
+{
+    if (order > APP_VOCAB_ORDER_SEQ) {
+        return;
+    }
+    s_vocab_order = order;
+    prefs_save_u8("vb_ord", (uint8_t)order);
+}
+
+app_vocab_accent_t app_prefs_vocab_get_accent(void)
+{
+    return s_vocab_accent;
+}
+
+void app_prefs_vocab_set_accent(app_vocab_accent_t accent)
+{
+    if (accent > APP_VOCAB_ACCENT_US) {
+        return;
+    }
+    s_vocab_accent = accent;
+    prefs_save_u8("vb_acc", (uint8_t)accent);
+}
+
+uint16_t app_prefs_vocab_daily_n_of_tier(uint8_t tier)
+{
+    if (tier >= APP_VOCAB_DAILY_TIER_COUNT) {
+        tier = 1;
+    }
+    return s_vocab_daily_tiers[tier];
+}
+
+uint8_t app_prefs_vocab_get_daily_tier(void)
+{
+    return s_vocab_daily_tier;
+}
+
+void app_prefs_vocab_set_daily_tier(uint8_t tier)
+{
+    if (tier >= APP_VOCAB_DAILY_TIER_COUNT) {
+        return;
+    }
+    s_vocab_daily_tier = tier;
+    prefs_save_u8("vb_dn", tier);
+}
+
+uint16_t app_prefs_vocab_get_daily_n(void)
+{
+    return app_prefs_vocab_daily_n_of_tier(s_vocab_daily_tier);
+}
+
+void app_prefs_vocab_get_progress(app_vocab_level_t level, app_vocab_progress_t *out)
+{
+    if (!out) {
+        return;
+    }
+    memset(out, 0, sizeof(*out));
+    if (level >= APP_VOCAB_LEVEL_COUNT) {
+        return;
+    }
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    size_t len = sizeof(*out);
+    esp_err_t err = nvs_get_blob(h, vocab_nvs_key(level), out, &len);
+    nvs_close(h);
+    if (err != ESP_OK) {
+        memset(out, 0, sizeof(*out));
+        return;
+    }
+    if (out->today_count > APP_VOCAB_DAILY_N_MAX) {
+        out->today_count = APP_VOCAB_DAILY_N_MAX;
+    }
+}
+
+void app_prefs_vocab_set_progress(app_vocab_level_t level, const app_vocab_progress_t *in)
+{
+    if (!in || level >= APP_VOCAB_LEVEL_COUNT) {
+        return;
+    }
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_blob(h, vocab_nvs_key(level), in, sizeof(*in));
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+void app_prefs_vocab_get_career(app_vocab_career_t *out)
+{
+    if (!out) {
+        return;
+    }
+    memset(out, 0, sizeof(*out));
+    for (int i = 0; i < APP_VOCAB_LEVEL_COUNT; i++) {
+        app_vocab_progress_t p;
+        app_prefs_vocab_get_progress((app_vocab_level_t)i, &p);
+        out->known_by_level[i] = p.total_known;
+        out->total_known += p.total_known;
+        if (p.days_studied > out->days_studied) {
+            out->days_studied = p.days_studied;
+        }
+    }
+}
+
+/* known: 菜鸟 <50, 入门 <150, 精通 <400, 宗师 <800, else 王者 */
+static const uint16_t s_rank_need[APP_VOCAB_RANK_COUNT] = {
+    0, 50, 150, 400, 800,
+};
+
+app_vocab_rank_t app_prefs_vocab_rank_of(uint16_t known)
+{
+    app_vocab_rank_t rank = APP_VOCAB_RANK_NOOB;
+    for (int i = APP_VOCAB_RANK_COUNT - 1; i >= 0; i--) {
+        if (known >= s_rank_need[i]) {
+            rank = (app_vocab_rank_t)i;
+            break;
+        }
+    }
+    return rank;
+}
+
+uint16_t app_prefs_vocab_rank_threshold(app_vocab_rank_t rank)
+{
+    if (rank >= APP_VOCAB_RANK_COUNT) {
+        return s_rank_need[APP_VOCAB_RANK_KING];
+    }
+    return s_rank_need[rank];
+}
+
+void app_prefs_idiom_get_progress(app_idiom_progress_t *out)
+{
+    if (!out) {
+        return;
+    }
+    memset(out, 0, sizeof(*out));
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    size_t len = sizeof(*out);
+    if (nvs_get_blob(h, "id_prog", out, &len) != ESP_OK) {
+        memset(out, 0, sizeof(*out));
+    }
+    nvs_close(h);
+    if (out->today_count > APP_IDIOM_DAILY_N) {
+        out->today_count = APP_IDIOM_DAILY_N;
+    }
+}
+
+void app_prefs_idiom_set_progress(const app_idiom_progress_t *in)
+{
+    if (!in) {
+        return;
+    }
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_blob(h, "id_prog", in, sizeof(*in));
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+void app_prefs_poem_get_progress(app_poem_progress_t *out)
+{
+    if (!out) {
+        return;
+    }
+    memset(out, 0, sizeof(*out));
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    size_t len = sizeof(*out);
+    if (nvs_get_blob(h, "pm_prog", out, &len) != ESP_OK) {
+        memset(out, 0, sizeof(*out));
+    }
+    nvs_close(h);
+    if (out->today_count > APP_POEM_DAILY_N) {
+        out->today_count = APP_POEM_DAILY_N;
+    }
+}
+
+void app_prefs_poem_set_progress(const app_poem_progress_t *in)
+{
+    if (!in) {
+        return;
+    }
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_blob(h, "pm_prog", in, sizeof(*in));
+    nvs_commit(h);
+    nvs_close(h);
 }

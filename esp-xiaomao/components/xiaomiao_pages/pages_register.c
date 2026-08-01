@@ -27,6 +27,19 @@
 #if XIAOMIAO_FEATURE_FILES
 #include "files_page.h"
 #endif
+#if XIAOMIAO_FEATURE_VOCAB
+#include "vocab_page.h"
+#include "vocab_settings_page.h"
+#endif
+#if XIAOMIAO_FEATURE_DAILY_CUT
+#include "daily_cut_page.h"
+#endif
+#if XIAOMIAO_FEATURE_IDIOM
+#include "idiom_page.h"
+#endif
+#if XIAOMIAO_FEATURE_POEM
+#include "poem_page.h"
+#endif
 #include "sd_required_page.h"
 #if XIAOMIAO_FEATURE_MUSIC_UI
 #include "list_page.h"
@@ -52,6 +65,8 @@ static uint32_t pages_default_start(void)
     return PAGE_EBOOK;
 #elif XIAOMIAO_FEATURE_FILES
     return PAGE_FILES;
+#elif XIAOMIAO_FEATURE_VOCAB
+    return PAGE_VOCAB;
 #else
     return PAGE_NONE;
 #endif
@@ -96,6 +111,10 @@ void pages_register_all(void)
     bluetooth_page_build();
     page_manager_register(PAGE_BLUETOOTH, &page_bluetooth_interface);
 #endif
+#if XIAOMIAO_FEATURE_VOCAB
+    vocab_settings_page_build();
+    page_manager_register(PAGE_VOCAB_SETTINGS, &page_vocab_settings_interface);
+#endif
 #endif
 #if XIAOMIAO_FEATURE_SENSORS
     sensors_page_build();
@@ -112,6 +131,22 @@ void pages_register_all(void)
 #if XIAOMIAO_FEATURE_FILES
     files_page_build();
     page_manager_register(PAGE_FILES, &page_files_interface);
+#endif
+#if XIAOMIAO_FEATURE_DAILY_CUT
+    daily_cut_page_build();
+    page_manager_register(PAGE_DAILY_CUT, &page_daily_cut_interface);
+#endif
+#if XIAOMIAO_FEATURE_VOCAB
+    vocab_page_build();
+    page_manager_register(PAGE_VOCAB, &page_vocab_interface);
+#endif
+#if XIAOMIAO_FEATURE_IDIOM
+    idiom_page_build();
+    page_manager_register(PAGE_IDIOM, &page_idiom_interface);
+#endif
+#if XIAOMIAO_FEATURE_POEM
+    poem_page_build();
+    page_manager_register(PAGE_POEM, &page_poem_interface);
 #endif
 
     sd_required_page_build();

@@ -6,6 +6,7 @@
 
 #include <string.h>
 
+#include "audio_sink.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_partition.h"
@@ -14,7 +15,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
-#include "i2s_pcm5102.h"
 
 #if XIAOMIAO_FEATURE_MUSIC
 #include "apps_music.h"
@@ -27,7 +27,8 @@ static const char *TAG = "xiaomiao_tts";
 #define TTS_TEXT_MAX         1024
 #define TTS_TASK_STACK       8192
 #define TTS_TASK_PRIO        7
-#define TTS_STEREO_FRAMES    512
+#define TTS_STEREO_FRAMES    256
+/** Official full Chinese voice: esp_tts_voice_data_xiaoxin.dat */
 #define TTS_VOICE_BYTES      3821311u
 
 static esp_tts_handle_t s_tts;
@@ -37,6 +38,7 @@ static bool s_ready;
 static volatile bool s_playing;
 static volatile bool s_abort;
 static volatile bool s_finished;
+static bool s_out_bt;
 static SemaphoreHandle_t s_lock;
 static TaskHandle_t s_task;
 static char s_text[TTS_TEXT_MAX];
@@ -52,7 +54,8 @@ static void pause_music_if_needed(void)
 
 static esp_err_t play_mono_pcm(const int16_t *mono, int samples)
 {
-    int16_t stereo[TTS_STEREO_FRAMES * 2];
+    /* BT needs ~2.75× upsample (16k→44.1k); keep room for 3× stereo frames. */
+    int16_t stereo[TTS_STEREO_FRAMES * 3 * 2];
     int done = 0;
     while (done < samples) {
         if (s_abort) {
@@ -62,12 +65,29 @@ static esp_err_t play_mono_pcm(const int16_t *mono, int samples)
         if (n > TTS_STEREO_FRAMES) {
             n = TTS_STEREO_FRAMES;
         }
-        for (int i = 0; i < n; i++) {
-            int16_t s = mono[done + i];
-            stereo[i * 2] = s;
-            stereo[i * 2 + 1] = s;
+        size_t out_bytes;
+        if (s_out_bt) {
+            int out_n = 0;
+            const int out_max = TTS_STEREO_FRAMES * 3;
+            for (int i = 0; i < n && out_n < out_max; i++) {
+                int16_t s = mono[done + i];
+                int reps = ((i % 4) == 3) ? 2 : 3; /* ~2.75× */
+                for (int r = 0; r < reps && out_n < out_max; r++) {
+                    stereo[out_n * 2] = s;
+                    stereo[out_n * 2 + 1] = s;
+                    out_n++;
+                }
+            }
+            out_bytes = (size_t)out_n * 4u;
+        } else {
+            for (int i = 0; i < n; i++) {
+                int16_t s = mono[done + i];
+                stereo[i * 2] = s;
+                stereo[i * 2 + 1] = s;
+            }
+            out_bytes = (size_t)n * 4u;
         }
-        esp_err_t err = pcm5102_write_stereo_pcm(stereo, (size_t)n * 4u, 1000);
+        esp_err_t err = audio_sink_write_stereo_pcm(stereo, out_bytes, 1000);
         if (err != ESP_OK) {
             return err;
         }
@@ -92,10 +112,19 @@ static void tts_task(void *arg)
         xSemaphoreGive(s_lock);
 
         pause_music_if_needed();
-        pcm5102_begin_play();
-        if (pcm5102_set_output_rate(TTS_SAMPLE_RATE_HZ) != ESP_OK) {
-            ESP_LOGW(TAG, "set rate 16k failed");
+        audio_sink_begin_play();
+        if (audio_sink_play_aborted()) {
+            ESP_LOGE(TAG, "audio_sink begin_play failed");
+            s_playing = false;
+            continue;
         }
+        s_out_bt = (audio_sink_active_output() == AUDIO_SINK_BT);
+        if (!s_out_bt) {
+            if (audio_sink_set_output_rate(TTS_SAMPLE_RATE_HZ) != ESP_OK) {
+                ESP_LOGW(TAG, "set rate 16k failed");
+            }
+        }
+        ESP_LOGI(TAG, "xiaoxin route=%s", audio_sink_active_output_name());
 
         if (s_tts && local[0] && esp_tts_parse_chinese(s_tts, local)) {
             int len = 0;
@@ -116,7 +145,7 @@ static void tts_task(void *arg)
         }
 
         const bool aborted = s_abort;
-        pcm5102_finish_play();
+        audio_sink_finish_play();
         s_playing = false;
         if (!aborted) {
             s_finished = true;
@@ -134,8 +163,7 @@ static esp_err_t load_voice_to_psram(const esp_partition_t *part, size_t voice_b
 
     void *buf = heap_caps_malloc(voice_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!buf) {
-        ESP_LOGE(TAG, "PSRAM alloc %u KB failed (need ~4MB free SPIRAM)",
-                 (unsigned)(voice_bytes / 1024));
+        ESP_LOGE(TAG, "PSRAM alloc %u KB failed", (unsigned)(voice_bytes / 1024));
         return ESP_ERR_NO_MEM;
     }
 
@@ -156,7 +184,7 @@ static esp_err_t load_voice_to_psram(const esp_partition_t *part, size_t voice_b
     }
 
     s_voice_ram = buf;
-    ESP_LOGI(TAG, "voice loaded to PSRAM (%u KB)", (unsigned)(voice_bytes / 1024));
+    ESP_LOGI(TAG, "xiaoxin loaded to PSRAM (%u KB)", (unsigned)(voice_bytes / 1024));
     return ESP_OK;
 }
 
@@ -196,8 +224,7 @@ static esp_err_t ensure_voice_loaded(void)
     }
 
     s_ready = true;
-    ESP_LOGI(TAG, "voice ready (full xiaoxin in PSRAM, part %u KB)",
-             (unsigned)(part->size / 1024));
+    ESP_LOGI(TAG, "ready (xiaoxin, part %u KB)", (unsigned)(part->size / 1024));
     return ESP_OK;
 }
 
@@ -243,7 +270,7 @@ void xiaomiao_tts_release_voice(void)
         heap_caps_free(s_voice_ram);
         s_voice_ram = NULL;
     }
-    ESP_LOGI(TAG, "voice released for BT (SPIRAM free=%u)",
+    ESP_LOGI(TAG, "xiaoxin released (SPIRAM free=%u)",
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
 
@@ -262,7 +289,6 @@ esp_err_t xiaomiao_tts_speak(const char *utf8)
     }
 
     s_abort = true;
-
     if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
         return ESP_ERR_TIMEOUT;
     }

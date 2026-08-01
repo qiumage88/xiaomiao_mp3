@@ -36,6 +36,9 @@ static const char *lbl_ebook(void) { return i18n_menu_ebook(); }
 #if XIAOMIAO_FEATURE_FILES
 static const char *lbl_files(void) { return i18n_menu_files(); }
 #endif
+#if XIAOMIAO_FEATURE_DAILY_CUT
+static const char *lbl_daily_cut(void) { return i18n_menu_daily_cut(); }
+#endif
 
 static const menu_entry_t s_items[] = {
 #if XIAOMIAO_FEATURE_MUSIC
@@ -46,6 +49,9 @@ static const menu_entry_t s_items[] = {
 #endif
 #if XIAOMIAO_FEATURE_SENSORS
     { PAGE_SENSORS, lbl_sensors },
+#endif
+#if XIAOMIAO_FEATURE_DAILY_CUT
+    { PAGE_DAILY_CUT, lbl_daily_cut },
 #endif
 #if XIAOMIAO_FEATURE_EBOOK
     { PAGE_EBOOK, lbl_ebook },

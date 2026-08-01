@@ -17,7 +17,8 @@
 #include "bt_a2dp.h"
 #endif
 #if XIAOMIAO_FEATURE_TTS
-#include "xiaomiao_tts.h"
+/* Avoid CMake cycle (audio ↔ tts); symbol comes from xiaomiao_tts at link. */
+extern void xiaomiao_tts_release_voice(void);
 #endif
 
 static const char *s_tag = "audio_sink";

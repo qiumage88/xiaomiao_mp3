@@ -31,6 +31,7 @@ typedef enum {
     SET_ITEM_IDLE_TIME,
     SET_ITEM_BRIGHTNESS,
     SET_ITEM_KEY_LOCK,
+    SET_ITEM_VOCAB,
     SET_ITEM_BLUETOOTH,
     SET_ITEM_COUNT,
 } settings_item_t;
@@ -79,7 +80,11 @@ static void format_key_lock_sec(uint16_t sec, char *buf, size_t len)
 
 static uint32_t base_item_count(void)
 {
-    return 7; /* lang, time, theme, idle blank, idle time, brightness, key lock */
+    uint32_t n = 7; /* lang, time, theme, idle blank, idle time, brightness, key lock */
+#if XIAOMIAO_FEATURE_VOCAB
+    n += 1; /* vocab settings page */
+#endif
+    return n;
 }
 
 static uint32_t visible_item_count(void)
@@ -92,6 +97,51 @@ static uint32_t visible_item_count(void)
         count = SET_ITEM_COUNT;
     }
     return count;
+}
+
+/** Map list index → item enum (skips disabled feature slots). */
+static settings_item_t index_to_item(uint32_t idx)
+{
+    uint32_t i = 0;
+    for (settings_item_t it = SET_ITEM_LANGUAGE; it < SET_ITEM_COUNT; it++) {
+#if !XIAOMIAO_FEATURE_VOCAB
+        if (it == SET_ITEM_VOCAB) {
+            continue;
+        }
+#endif
+#if !XIAOMIAO_FEATURE_BT_AUDIO
+        if (it == SET_ITEM_BLUETOOTH) {
+            continue;
+        }
+#endif
+        if (i == idx) {
+            return it;
+        }
+        i++;
+    }
+    return SET_ITEM_LANGUAGE;
+}
+
+static uint32_t item_to_index(settings_item_t item)
+{
+    uint32_t i = 0;
+    for (settings_item_t it = SET_ITEM_LANGUAGE; it < SET_ITEM_COUNT; it++) {
+#if !XIAOMIAO_FEATURE_VOCAB
+        if (it == SET_ITEM_VOCAB) {
+            continue;
+        }
+#endif
+#if !XIAOMIAO_FEATURE_BT_AUDIO
+        if (it == SET_ITEM_BLUETOOTH) {
+            continue;
+        }
+#endif
+        if (it == item) {
+            return i;
+        }
+        i++;
+    }
+    return 0;
 }
 
 static uint32_t idle_preset_index(uint16_t sec)
@@ -164,6 +214,11 @@ static void item_text(settings_item_t item, char *buf, size_t len)
         snprintf(buf, len, "%s: %s", i18n_set_key_lock(), val);
         break;
     }
+#if XIAOMIAO_FEATURE_VOCAB
+    case SET_ITEM_VOCAB:
+        snprintf(buf, len, "%s", i18n_set_vocab());
+        break;
+#endif
 #if XIAOMIAO_FEATURE_BT_AUDIO
     case SET_ITEM_BLUETOOTH:
         if (audio_sink_bt_enabled() && bt_a2dp_is_connected()) {
@@ -208,7 +263,7 @@ static void refresh_header_pos(void)
         return;
     }
     snprintf(buf, sizeof(buf), "%lu/%lu",
-             (unsigned long)((uint32_t)s_sel + 1),
+             (unsigned long)(item_to_index(s_sel) + 1),
              (unsigned long)total);
     lv_label_set_text(s_hdr_pos, buf);
 }
@@ -231,7 +286,7 @@ static void list_refresh(void)
             lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
             continue;
         }
-        settings_item_t item = (settings_item_t)idx;
+        settings_item_t item = index_to_item(idx);
         char text[64];
         item_text(item, text, sizeof(text));
         lv_obj_clear_flag(row, LV_OBJ_FLAG_HIDDEN);
@@ -251,7 +306,7 @@ static void list_refresh(void)
 static void ensure_visible(settings_item_t item)
 {
     uint32_t total = visible_item_count();
-    uint32_t idx = (uint32_t)item;
+    uint32_t idx = item_to_index(item);
     if (idx >= total) {
         return;
     }
@@ -429,6 +484,12 @@ static void dialog_adjust(int dir)
 
 static void activate_selection(void)
 {
+#if XIAOMIAO_FEATURE_VOCAB
+    if (s_sel == SET_ITEM_VOCAB) {
+        page_request_switch(PAGE_VOCAB_SETTINGS);
+        return;
+    }
+#endif
 #if XIAOMIAO_FEATURE_BT_AUDIO
     if (s_sel == SET_ITEM_BLUETOOTH) {
         page_request_switch(PAGE_BLUETOOTH);
@@ -646,16 +707,18 @@ void settings_page_on_key(uint32_t key)
     }
 
     switch (key) {
-    case LV_KEY_UP:
-        if (s_sel > 0) {
-            s_sel = (settings_item_t)((uint32_t)s_sel - 1);
+    case LV_KEY_UP: {
+        uint32_t idx = item_to_index(s_sel);
+        if (idx > 0) {
+            s_sel = index_to_item(idx - 1);
             ensure_visible(s_sel);
         }
         break;
+    }
     case LV_KEY_DOWN: {
-        uint32_t max_item = total - 1;
-        if ((uint32_t)s_sel < max_item) {
-            s_sel = (settings_item_t)((uint32_t)s_sel + 1);
+        uint32_t idx = item_to_index(s_sel);
+        if (idx + 1 < total) {
+            s_sel = index_to_item(idx + 1);
             ensure_visible(s_sel);
         }
         break;

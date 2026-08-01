@@ -30,6 +30,19 @@
 #if XIAOMIAO_FEATURE_FILES
 #include "files_page.h"
 #endif
+#if XIAOMIAO_FEATURE_VOCAB
+#include "vocab_page.h"
+#include "vocab_settings_page.h"
+#endif
+#if XIAOMIAO_FEATURE_DAILY_CUT
+#include "daily_cut_page.h"
+#endif
+#if XIAOMIAO_FEATURE_IDIOM
+#include "idiom_page.h"
+#endif
+#if XIAOMIAO_FEATURE_POEM
+#include "poem_page.h"
+#endif
 #if XIAOMIAO_FEATURE_MUSIC_UI
 #include "list_page.h"
 #include "player_page.h"
@@ -57,6 +70,11 @@ void app_key_dispatch(uint32_t key)
         bluetooth_page_on_key(key);
         return;
 #endif
+#if XIAOMIAO_FEATURE_VOCAB
+    case PAGE_VOCAB_SETTINGS:
+        vocab_settings_page_on_key(key);
+        return;
+#endif
 #endif
 #if XIAOMIAO_FEATURE_SENSORS
     case PAGE_SENSORS:
@@ -76,6 +94,26 @@ void app_key_dispatch(uint32_t key)
 #if XIAOMIAO_FEATURE_FILES
     case PAGE_FILES:
         files_page_on_key(key);
+        return;
+#endif
+#if XIAOMIAO_FEATURE_VOCAB
+    case PAGE_VOCAB:
+        vocab_page_on_key(key);
+        return;
+#endif
+#if XIAOMIAO_FEATURE_DAILY_CUT
+    case PAGE_DAILY_CUT:
+        daily_cut_page_on_key(key);
+        return;
+#endif
+#if XIAOMIAO_FEATURE_IDIOM
+    case PAGE_IDIOM:
+        idiom_page_on_key(key);
+        return;
+#endif
+#if XIAOMIAO_FEATURE_POEM
+    case PAGE_POEM:
+        poem_page_on_key(key);
         return;
 #endif
 #if XIAOMIAO_FEATURE_MUSIC_UI

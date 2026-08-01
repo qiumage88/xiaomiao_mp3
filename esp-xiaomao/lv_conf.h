@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define LV_COLOR_DEPTH 16
-#define LV_COLOR_16_SWAP 1
+#define LV_COLOR_16_SWAP 0
 #define LV_COLOR_SCREEN_TRANSP 0
 #define LV_COLOR_MIX_ROUND_OFS 128
 #define LV_COLOR_CHROMA_KEY lv_color_hex(0x00ff00)
@@ -91,6 +91,8 @@
 #define LV_FONT_UNSCII_8 0
 #define LV_FONT_UNSCII_16 0
 #define LV_FONT_CUSTOM 0
+/* IPA subset (DejaVu) for vocab phonetics — see components/xiaomiao_ui/lv_font_ipa_12.c */
+#define LV_FONT_CUSTOM_DECLARE LV_FONT_DECLARE(lv_font_ipa_12)
 #define LV_FONT_DEFAULT &lv_font_montserrat_14
 #define LV_FONT_FMT_TXT_LARGE 1
 #define LV_USE_FONT_COMPRESSED 0

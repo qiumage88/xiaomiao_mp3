@@ -3,6 +3,7 @@ idf_component_register(
         "ui_theme.c"
         "status_bar.c"
         "status_bar_icons.c"
+        "lv_font_ipa_12.c"
     INCLUDE_DIRS "."
     REQUIRES
         lvgl

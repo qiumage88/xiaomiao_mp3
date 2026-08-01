@@ -121,6 +121,11 @@ void page_back(void)
     case PAGE_ABOUT:
     case PAGE_EBOOK:
     case PAGE_FILES:
+    case PAGE_VOCAB:
+    case PAGE_VOCAB_SETTINGS:
+    case PAGE_IDIOM:
+    case PAGE_POEM:
+    case PAGE_DAILY_CUT:
     case PAGE_SD_REQUIRED:
         page_request_switch(PAGE_MENU);
         break;
