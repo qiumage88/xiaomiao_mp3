@@ -39,10 +39,16 @@ static const char *lbl_files(void) { return i18n_menu_files(); }
 #if XIAOMIAO_FEATURE_DAILY_CUT
 static const char *lbl_daily_cut(void) { return i18n_menu_daily_cut(); }
 #endif
+#if XIAOMIAO_FEATURE_MIDI
+static const char *lbl_midi(void) { return i18n_menu_midi(); }
+#endif
 
 static const menu_entry_t s_items[] = {
 #if XIAOMIAO_FEATURE_MUSIC
     { PAGE_PLAYER, lbl_music },
+#endif
+#if XIAOMIAO_FEATURE_MIDI
+    { PAGE_MIDI, lbl_midi },
 #endif
 #if XIAOMIAO_FEATURE_SETTINGS
     { PAGE_SETTINGS, lbl_settings },

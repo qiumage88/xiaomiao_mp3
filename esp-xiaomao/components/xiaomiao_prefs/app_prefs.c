@@ -19,6 +19,7 @@ static app_vocab_level_t s_vocab_level = APP_VOCAB_PRIMARY;
 static app_vocab_order_t s_vocab_order = APP_VOCAB_ORDER_SHUFFLE;
 static app_vocab_accent_t s_vocab_accent = APP_VOCAB_ACCENT_US;
 static uint8_t s_vocab_daily_tier = 1; /* default 20 words */
+static char s_midi_sf2[APP_MIDI_SF2_NAME_MAX];
 
 static const uint16_t s_vocab_daily_tiers[APP_VOCAB_DAILY_TIER_COUNT] = {
     10, 20, 50, 75, 100,
@@ -198,6 +199,13 @@ void app_prefs_load(void)
     }
     if (nvs_get_u8(h, "vb_dn", &val) == ESP_OK && val < APP_VOCAB_DAILY_TIER_COUNT) {
         s_vocab_daily_tier = val;
+    }
+    {
+        size_t len = sizeof(s_midi_sf2);
+        if (nvs_get_str(h, "midi_sf2", s_midi_sf2, &len) != ESP_OK) {
+            s_midi_sf2[0] = '\0';
+        }
+        s_midi_sf2[APP_MIDI_SF2_NAME_MAX - 1] = '\0';
     }
     nvs_close(h);
 }
@@ -616,6 +624,32 @@ void app_prefs_poem_set_progress(const app_poem_progress_t *in)
         return;
     }
     nvs_set_blob(h, "pm_prog", in, sizeof(*in));
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+void app_prefs_midi_get_sf2(char *out, size_t out_len)
+{
+    if (!out || out_len == 0) {
+        return;
+    }
+    strncpy(out, s_midi_sf2, out_len - 1);
+    out[out_len - 1] = '\0';
+}
+
+void app_prefs_midi_set_sf2(const char *name)
+{
+    if (!name) {
+        name = "";
+    }
+    strncpy(s_midi_sf2, name, APP_MIDI_SF2_NAME_MAX - 1);
+    s_midi_sf2[APP_MIDI_SF2_NAME_MAX - 1] = '\0';
+
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_str(h, "midi_sf2", s_midi_sf2);
     nvs_commit(h);
     nvs_close(h);
 }

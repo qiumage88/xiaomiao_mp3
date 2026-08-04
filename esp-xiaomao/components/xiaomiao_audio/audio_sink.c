@@ -82,6 +82,9 @@ static void sync_playback_route(void)
 }
 
 #if XIAOMIAO_FEATURE_BT_AUDIO
+static bt_avrcp_cmd_cb_t s_avrcp_handler;
+static audio_sink_bt_conn_hook_t s_bt_conn_hook;
+
 static void audio_sink_conn_cb(bool connected)
 {
     ESP_LOGI(s_tag, "BT %s", connected ? "connected" : "disconnected");
@@ -107,9 +110,15 @@ static void audio_sink_conn_cb(bool connected)
                      (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
         }
     }
+    if (s_bt_conn_hook) {
+        s_bt_conn_hook(connected);
+    }
 }
 
-static bt_avrcp_cmd_cb_t s_avrcp_handler;
+void audio_sink_set_bt_conn_hook(audio_sink_bt_conn_hook_t hook)
+{
+    s_bt_conn_hook = hook;
+}
 
 static void audio_sink_avrcp_cb(bt_avrcp_cmd_t cmd, int32_t param)
 {

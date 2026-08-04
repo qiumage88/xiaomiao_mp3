@@ -285,7 +285,7 @@ static bool index_deck(void)
     }
     char line[POEM_LINE_MAX];
     long pos = 0;
-    while (fgets(line, sizeof(line), f)) {
+    while (sd_io_fgets(line, sizeof(line), f)) {
         long next = sd_io_ftell(f);
         if (line[0] == '#' || line[0] == '\0' || line[0] == '\n' || line[0] == '\r') {
             pos = next;
@@ -367,7 +367,7 @@ static bool load_row(uint16_t idx)
     sd_io_fseek(f, (long)s_offsets[idx], SEEK_SET);
     char line[POEM_LINE_MAX];
     bool ok = false;
-    if (fgets(line, sizeof(line), f)) {
+    if (sd_io_fgets(line, sizeof(line), f)) {
         ok = parse_line(line);
     }
     sd_io_fclose(f);

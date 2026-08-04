@@ -43,6 +43,9 @@ esp-xiaomao/build_espeak_log.txt
 
 # Large generated SD media (keep TSV; fetch MP3s with tools/*.py)
 esp-xiaomao/sd_template/**/audio/
+esp-xiaomao/sd_template/soundfonts/*.sf2
+esp-xiaomao/sd_template/midi/*.mid
+esp-xiaomao/sd_template/midi/*.midi
 
 # Unused / huge optional TTS trees (FEATURE_TTS=0)
 esp-xiaomao/components/espeak_ng/

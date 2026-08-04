@@ -126,6 +126,7 @@ void page_back(void)
     case PAGE_IDIOM:
     case PAGE_POEM:
     case PAGE_DAILY_CUT:
+    case PAGE_MIDI:
     case PAGE_SD_REQUIRED:
         page_request_switch(PAGE_MENU);
         break;

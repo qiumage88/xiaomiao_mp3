@@ -328,7 +328,7 @@ static bool index_deck(void)
     char p[VOCAB_PHONE_MAX];
     char m[VOCAB_MEAN_MAX];
     uint16_t count = 0;
-    while (fgets(line, sizeof(line), f)) {
+    while (sd_io_fgets(line, sizeof(line), f)) {
         if (parse_tsv_line(line, w, sizeof(w), p, sizeof(p), m, sizeof(m)) && count < 65535) {
             count++;
         }
@@ -350,7 +350,7 @@ static bool index_deck(void)
     uint16_t i = 0;
     while (i < count) {
         long pos = sd_io_ftell(f);
-        if (!fgets(line, sizeof(line), f)) {
+        if (!sd_io_fgets(line, sizeof(line), f)) {
             break;
         }
         if (parse_tsv_line(line, w, sizeof(w), p, sizeof(p), m, sizeof(m))) {
@@ -379,7 +379,7 @@ static bool load_word_at(uint16_t idx, char *word, size_t wlen, char *phone, siz
     }
     char line[VOCAB_LINE_MAX];
     bool ok = false;
-    if (fgets(line, sizeof(line), f)) {
+    if (sd_io_fgets(line, sizeof(line), f)) {
         ok = parse_tsv_line(line, word, wlen, phone, plen, mean, mlen);
     }
     sd_io_fclose(f);

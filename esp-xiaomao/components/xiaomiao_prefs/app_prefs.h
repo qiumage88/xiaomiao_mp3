@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 typedef enum {
@@ -168,3 +169,8 @@ void app_prefs_idiom_get_progress(app_idiom_progress_t *out);
 void app_prefs_idiom_set_progress(const app_idiom_progress_t *in);
 void app_prefs_poem_get_progress(app_poem_progress_t *out);
 void app_prefs_poem_set_progress(const app_poem_progress_t *in);
+
+/** Selected SoundFont basename under /sdcard/soundfonts (e.g. "GeneralUser.sf2"). Empty = first .sf2. */
+#define APP_MIDI_SF2_NAME_MAX 64
+void app_prefs_midi_get_sf2(char *out, size_t out_len);
+void app_prefs_midi_set_sf2(const char *name);

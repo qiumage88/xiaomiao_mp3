@@ -17,6 +17,9 @@
 #if XIAOMIAO_FEATURE_MUSIC_UI
 #include "apps_music.h"
 #endif
+#if XIAOMIAO_FEATURE_MIDI
+#include "midi.h"
+#endif
 
 #include <stdio.h>
 #include <string.h>
@@ -164,14 +167,32 @@ static void refresh_status_bar_lock(void)
     }
 }
 
-#if XIAOMIAO_FEATURE_MUSIC_UI
+#if XIAOMIAO_FEATURE_MUSIC_UI || XIAOMIAO_FEATURE_MIDI
 static void refresh_status_bar_music(void)
 {
-    status_bar_music_state_t state;
+    bool playing = false;
+    bool paused = false;
 
+#if XIAOMIAO_FEATURE_MUSIC_UI
     if (apps_music_is_playing()) {
-        state = STATUS_BAR_MUSIC_PLAYING;
+        playing = true;
     } else if (apps_music_is_paused()) {
+        paused = true;
+    }
+#endif
+#if XIAOMIAO_FEATURE_MIDI
+    /* Background MIDI file play (not six-key practice). */
+    if (midi_is_playing() && !midi_is_paused()) {
+        playing = true;
+    } else if (midi_is_paused()) {
+        paused = true;
+    }
+#endif
+
+    status_bar_music_state_t state;
+    if (playing) {
+        state = STATUS_BAR_MUSIC_PLAYING;
+    } else if (paused) {
         state = STATUS_BAR_MUSIC_PAUSED;
     } else {
         state = STATUS_BAR_MUSIC_OFF;
@@ -218,7 +239,7 @@ static void refresh_status_all(void)
 #if XIAOMIAO_FEATURE_BT_AUDIO
     refresh_status_bar_bluetooth();
 #endif
-#if XIAOMIAO_FEATURE_MUSIC_UI
+#if XIAOMIAO_FEATURE_MUSIC_UI || XIAOMIAO_FEATURE_MIDI
     refresh_status_bar_music();
 #endif
 }

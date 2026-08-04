@@ -88,3 +88,4 @@ esp-xiaomao/
 - ESP-IDF >= 5.0（使用新版 `i2s_std` API）
 - 芯片：ESP32-D0WD-V3（4MB Flash）
 - 音频解码：`apps_music` + `musecube_music`，支持 WAV / MP3 / FLAC / AAC / APE / AIFF
+- MIDI：`tinysoundfont`（TinySoundFont + TinyMidiLoader），从 `/sdcard/midi` 播 `.mid`，音色库 `/sdcard/soundfonts/*.sf2`

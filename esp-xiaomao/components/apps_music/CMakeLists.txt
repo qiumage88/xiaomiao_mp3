@@ -9,6 +9,7 @@ idf_component_register(
         "ape.c"
         "aiff.c"
         "lrc.c"
+        "midi.c"
     INCLUDE_DIRS "."
     REQUIRES
         bsp
@@ -16,4 +17,5 @@ idf_component_register(
         xiaomiao_audio
         xiaomiao_ebook
         musecube_music
+        tinysoundfont
 )

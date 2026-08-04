@@ -39,6 +39,7 @@ bool page_needs_sd_card(uint32_t page_id)
     case PAGE_VOCAB:
     case PAGE_IDIOM:
     case PAGE_POEM:
+    case PAGE_MIDI:
         return true;
     default:
         return false;

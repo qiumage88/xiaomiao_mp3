@@ -12,6 +12,7 @@
 FILE *sd_io_fopen(const char *path, const char *mode);
 size_t sd_io_fread(void *ptr, size_t size, size_t nmemb, FILE *f);
 size_t sd_io_fwrite(const void *ptr, size_t size, size_t nmemb, FILE *f);
+char *sd_io_fgets(char *s, int size, FILE *f);
 int sd_io_fseek(FILE *f, long offset, int whence);
 long sd_io_ftell(FILE *f);
 void sd_io_fclose(FILE *f);

@@ -26,6 +26,9 @@
 #include "wav.h"
 #include "xiaomiao_board.h"
 #include "xiaomiao_features.h"
+#if XIAOMIAO_FEATURE_MIDI
+#include "midi.h"
+#endif
 
 static const char *s_tag = "apps_music";
 
@@ -566,6 +569,9 @@ void apps_music_ensure_task(void)
 
 static void request_prepare_play(void)
 {
+#if XIAOMIAO_FEATURE_MIDI
+    midi_release();
+#endif
     apps_music_ensure_task();
     s_intent_playing = true;
     s_track_finished = false;
@@ -646,6 +652,9 @@ void apps_music_play_track(uint32_t track_idx)
     if (track_idx >= s_total_files) {
         return;
     }
+#if XIAOMIAO_FEATURE_MIDI
+    midi_release();
+#endif
     s_current_index = (uint16_t)track_idx;
     update_current_song_info();
     if (Music_Status == Song_Playing || Music_Status == Song_Prepare) {

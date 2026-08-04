@@ -42,6 +42,23 @@ size_t sd_io_fwrite(const void *ptr, size_t size, size_t nmemb, FILE *f)
     return n;
 }
 
+char *sd_io_fgets(char *s, int size, FILE *f)
+{
+    if (!s || size <= 0 || !f) {
+        return NULL;
+    }
+    board_spi_lock();
+    board_spi_prepare_sd();
+    char *ret = fgets(s, size, f);
+    if (!ret && ferror(f)) {
+        clearerr(f);
+        board_spi_prepare_sd();
+        ret = fgets(s, size, f);
+    }
+    board_spi_unlock();
+    return ret;
+}
+
 int sd_io_fseek(FILE *f, long offset, int whence)
 {
     board_spi_lock();

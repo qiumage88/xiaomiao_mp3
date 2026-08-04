@@ -4,7 +4,7 @@
 
 固件工程：[`esp-xiaomao/`](esp-xiaomao/)  
 硬件改装：[`docs/硬件改装_PCM5102与背光.md`](docs/硬件改装_PCM5102与背光.md)  
-一键烧录镜像：[`bin/xiaomiao_flash_4MB.bin`](bin/xiaomiao_flash_4MB.bin)（地址 `0x0`） · 原理图：[`sch/schematic.pdf`](sch/schematic.pdf)  
+一键烧录镜像：[`bin/xiaomiao_flash_16MB_v1.1.0.bin`](bin/xiaomiao_flash_16MB_v1.1.0.bin)（地址 `0x0`，**v1.1.0**） · 原理图：[`sch/schematic.pdf`](sch/schematic.pdf)  
 主频/功耗估算：[`docs/功耗与主频估算.md`](docs/功耗与主频估算.md)
 
 ![xiaomiao](img/xiaomiao.png)
@@ -30,8 +30,8 @@
 | 模块 | 说明 |
 |------|------|
 | 显示 | ST7735 160×128，与 SD 共用 SPI2 |
-| 存储 | MicroSD：音乐 / 歌词 / 电子书 / 文件浏览 |
-| 音频 | PCM5102 I2S；可选蓝牙 A2DP；电子书 TTS（默认关闭，宏开启） |
+| 存储 | MicroSD：音乐 / MIDI+SF2 / 歌词 / 电子书 / 文件浏览 |
+| 音频 | PCM5102 I2S；可选蓝牙 A2DP；MIDI 用 TinySoundFont+SF2；电子书 TTS（默认关闭） |
 | 输入 | 6 键（上 / 下 / 左 / 右 / A / B） |
 | 背光 | GPIO14 PWM（需改装） |
 | 传感器 | 光照、热敏温度 |
@@ -61,6 +61,7 @@
 开机 → 主页（时间）
          └─ B → 主菜单
                   ├─ 音乐 → 播放器 →（长按 B）曲目列表
+                  ├─ MIDI → 曲目列表 / 音色库
                   ├─ 设置 →（含蓝牙子页）
                   ├─ 传感器
                   ├─ 电子书 → 书目列表 → 阅读
@@ -68,7 +69,7 @@
                   └─ 关于
 ```
 
-未插入 SD 卡时，进入「音乐 / 电子书 / 文件」会提示缺少存储卡并自动返回。
+未插入 SD 卡时，进入「音乐 / MIDI / 电子书 / 文件」会提示缺少存储卡并自动返回。
 
 ### 主页
 
@@ -176,6 +177,16 @@
 
 显示版本等信息。按 **A** 返回。
 
+### MIDI
+
+1. SD 卡准备：
+   - `midi/`：放入 `.mid` 文件
+   - `soundfonts/`：放入至少一个 `.sf2`
+   - **体积**：运行时 PSRAM 常只剩约 3.5–4MB，建议 SF2 **≤ 约 2.5–3MB**（TimGM6mb≈6MB / FluidR3≈140MB 放不下）。固件以 int16 零拷贝保留采样（不再整库转 float），`microgm-opt` 一类约 2.5MB 的库可以加载。
+   - 小库参考：`microGM`（~2MB）、`PocketSongsGM`（~650KB）；见 `esp-xiaomao/sd_template/soundfonts/README.txt`
+2. 主菜单 → **MIDI**：选音色 → **模式选择**（曲目播放 / 六键练习）。曲目播放中 **A** 回菜单可后台续播；六键练习：左/下/上/右/B/A = Do~La，长按 **B** 切换自由弹/跟奏，长按 **A** 回模式选择。暂停后离开、换音色或开始播音乐时卸载 SF2。
+3. 退出且未在播放时会卸载音色。
+
 ### SD 卡目录
 
 卡挂载点为 `/sdcard`。建议布局：
@@ -183,6 +194,8 @@
 ```text
 /sdcard/
 ├── music/      # 歌曲（扁平目录扫描）
+├── midi/       # MIDI 曲目（.mid）
+├── soundfonts/ # SoundFont 音色（.sf2）
 ├── lyrics/     # 可选 LRC 歌词
 ├── book/       # TXT 电子书
 ├── vocab/      # 单词斩 TSV 词库 + progress.bin
@@ -198,7 +211,7 @@
 
 ### 使用前必读
 
-1. **必须有 SD 卡**才能用音乐、电子书、文件浏览；无卡可开机进设置 / 传感器 / 关于。
+1. **必须有 SD 卡**才能用音乐、MIDI、电子书、文件浏览；无卡可开机进设置 / 传感器 / 关于。
 2. **背光改装**：未把背光改到 GPIO14 时，设置里的亮度 / 息屏可能几乎无效（屏常亮）。
 3. **PCM5102**：须共地、3.3V 供电；模块 `XSMT` 常需拉高才有声音；BCK / LRCK 勿接反。
 4. **首次烧录**后建议进设置核对时间、亮度、息屏与蓝牙开关。
@@ -344,45 +357,46 @@ python -m esptool --chip esp32 merge_bin -o ../bin/xiaomiao_flash_16MB.bin \
   0x210000 components/esp_tts_chinese/voice/esp_tts_voice_data_xiaoxin.dat
 ```
 
-### 一键烧录（旧 4MB 包，无 TTS）
+### 一键烧录（16MB，v1.1.0）
 
-仓库仍提供无 TTS 的合并镜像（适合未换 Flash / 无 PSRAM 的板子）：
+推荐下载合并镜像（含 bootloader + 分区表 + app）：
 
-- [`bin/xiaomiao_flash_4MB.bin`](bin/xiaomiao_flash_4MB.bin)
-- [`bin/xiaomiao_flash_4MB.img`](bin/xiaomiao_flash_4MB.img)
+- [`bin/xiaomiao_flash_16MB_v1.1.0.bin`](bin/xiaomiao_flash_16MB_v1.1.0.bin) → 地址 **`0x0`**
 
 用 [Flash 下载工具](https://www.espressif.com/zh-hans/support/download/other-tools)：
 
 1. ChipType 选 **ESP32**，WorkMode 选 **Develop**，LoadMode 选 **UART**
-2. 只勾选一行：文件选 `xiaomiao_flash_4MB.bin`（或 `.img`）
+2. 只勾选一行：文件选 `xiaomiao_flash_16MB_v1.1.0.bin`
 3. 地址填 **`0x0`**
-4. SPI MODE：**DIO**，Flash Size：**4MB**，SPEED：40MHz
+4. SPI MODE：**DIO**，Flash Size：**16MB**，SPEED：40MHz
 5. 选 COM 口 → **START**
 
 命令行等价：
 
 ```bash
-esptool.py --chip esp32 -p COMx write_flash 0x0 bin/xiaomiao_flash_4MB.bin
+esptool.py --chip esp32 -p COMx write_flash 0x0 bin/xiaomiao_flash_16MB_v1.1.0.bin
 ```
+
+旧 4MB 包（历史保留）：[`bin/xiaomiao_flash_4MB.bin`](bin/xiaomiao_flash_4MB.bin)
 
 ### 单独烧录应用分区
 
 仅更新 app（板子上已有匹配的 bootloader/分区表）时，可用：
 
-- [`bin/xiaomiao.bin`](bin/xiaomiao.bin) → 地址 **`0x10000`**
+- [`bin/xiaomiao_v1.1.0.bin`](bin/xiaomiao_v1.1.0.bin) → 地址 **`0x10000`**
 
 ```bash
-esptool.py --chip esp32 -p COMx write_flash 0x10000 bin/xiaomiao.bin
+esptool.py --chip esp32 -p COMx write_flash 0x10000 bin/xiaomiao_v1.1.0.bin
 ```
 
 分文件地址对照：
 
 | 文件 | 地址 |
 |------|------|
-| `bin/bootloader.bin` | `0x1000` |
-| `bin/partition-table.bin` | `0x8000` |
-| `bin/xiaomiao.bin` | `0x10000` |
-| `bin/xiaomiao_flash_4MB.*`（合并包） | `0x0` |
+| `bin/bootloader_v1.1.0.bin` | `0x1000` |
+| `bin/partition-table_v1.1.0.bin` | `0x8000` |
+| `bin/xiaomiao_v1.1.0.bin` | `0x10000` |
+| `bin/xiaomiao_flash_16MB_v1.1.0.bin`（合并包） | `0x0` |
 
 ### 从源码编译
 

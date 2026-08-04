@@ -20,6 +20,8 @@
 #define XIAOMIAO_FEATURE_IDIOM       1
 /** Daily Tang/Song poems (诗词斩). */
 #define XIAOMIAO_FEATURE_POEM        1
+/** MIDI player + SF2 soundfonts from SD. */
+#define XIAOMIAO_FEATURE_MIDI        1
 
 #if XIAOMIAO_FEATURE_VOCAB || XIAOMIAO_FEATURE_IDIOM || XIAOMIAO_FEATURE_POEM
 #define XIAOMIAO_FEATURE_DAILY_CUT   1

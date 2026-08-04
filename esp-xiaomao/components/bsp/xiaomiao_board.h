@@ -34,6 +34,8 @@
 #define XIAOMIAO_IDIOM_AUDIO_DIR "/sdcard/idiom/audio"
 #define XIAOMIAO_POEM_DIR       "/sdcard/poem"
 #define XIAOMIAO_POEM_AUDIO_DIR "/sdcard/poem/audio"
+#define XIAOMIAO_MIDI_DIR       "/sdcard/midi"
+#define XIAOMIAO_SOUNDFONT_DIR  "/sdcard/soundfonts"
 #define XIAOMIAO_SD_INIT_FREQ_KHZ  400    /* 初始化探测速率 */
 #define XIAOMIAO_SD_RUN_FREQ_KHZ   15000  /* 12MHz caused CRC retries & timeouts on some cards */
 

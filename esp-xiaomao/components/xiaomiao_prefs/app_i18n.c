@@ -20,6 +20,7 @@ const char *i18n_menu_daily_cut(void) { return pick("每日一斩", "Daily Cut")
 const char *i18n_menu_vocab(void) { return pick("单词斩", "Vocab"); }
 const char *i18n_menu_idiom(void) { return pick("成语斩", "Idiom"); }
 const char *i18n_menu_poem(void) { return pick("诗词斩", "Poem"); }
+const char *i18n_menu_midi(void) { return pick("MIDI", "MIDI"); }
 const char *i18n_daily_cut_title(void) { return pick("每日一斩", "Daily Cut"); }
 const char *i18n_vocab_title(void) { return pick("单词斩", "Vocab"); }
 const char *i18n_vocab_empty(void) {
@@ -169,7 +170,15 @@ const char *i18n_files_hint(void) {
 const char *i18n_settings_title(void) { return pick("设置", "Settings"); }
 const char *i18n_set_display(void) { return pick("显示设置", "Display"); }
 const char *i18n_set_language(void) { return pick("语言选择", "Language"); }
-const char *i18n_set_time(void) { return pick("时间设置", "Time"); }
+const char *i18n_set_time(void) { return pick("日期时间", "Date & Time"); }
+const char *i18n_time_year(void) { return pick("年", "Year"); }
+const char *i18n_time_month(void) { return pick("月", "Month"); }
+const char *i18n_time_day(void) { return pick("日", "Day"); }
+const char *i18n_time_hour(void) { return pick("时", "Hour"); }
+const char *i18n_time_min(void) { return pick("分", "Min"); }
+const char *i18n_dlg_time_hint(void) {
+    return pick("左右选字段 上下调", "L/R field  U/D adj");
+}
 const char *i18n_set_theme(void) { return pick("主题选择", "Theme"); }
 const char *i18n_set_idle_blank(void) { return pick("背光息屏", "Auto Off"); }
 const char *i18n_set_idle_time(void) { return pick("息屏时间", "Off Timer"); }
@@ -200,3 +209,29 @@ const char *i18n_build_time(void) { return pick("编译时间", "Build"); }
 const char *i18n_author(void) { return pick("作者", "Author"); }
 const char *i18n_nav_hint(void) { return pick("UP/DN B确定 A返回", "UP/DN B OK A Back"); }
 const char *i18n_no_sd_card(void) { return pick("未检测到内存卡", "No SD card"); }
+const char *i18n_midi_title(void) { return pick("MIDI", "MIDI"); }
+const char *i18n_midi_sf2_title(void) { return pick("音色库", "SoundFont"); }
+const char *i18n_midi_empty(void) {
+    return pick("无 MIDI\n请放入 .mid 到\n/sdcard/midi", "No MIDI\nPut .mid in\n/sdcard/midi");
+}
+const char *i18n_midi_no_sf2(void) {
+    return pick("无 SF2\n请放入 .sf2 到\n/sdcard/soundfonts", "No SF2\nPut .sf2 in\n/sdcard/soundfonts");
+}
+const char *i18n_midi_playing(void) { return pick("播放中", "Playing"); }
+const char *i18n_midi_loading(void) { return pick("加载音色中…", "Loading SF2…"); }
+const char *i18n_midi_loading_mid(void) { return pick("加载曲目中…", "Loading MIDI…"); }
+const char *i18n_midi_load_fail(void) { return pick("加载失败", "Load failed"); }
+const char *i18n_midi_hint_list(void) { return pick("B播 左音色 A返", "B play L SF2 A back"); }
+const char *i18n_midi_hint_sf2(void) { return pick("B选中加载 A返回", "B load A back"); }
+const char *i18n_midi_hint_play(void) { return pick("Hold B:list", "Hold B:list"); }
+const char *i18n_midi_hub_title(void) { return pick("MIDI 模式", "MIDI Mode"); }
+const char *i18n_midi_hub_songs(void) { return pick("曲目播放", "Play songs"); }
+const char *i18n_midi_hub_practice(void) { return pick("六键练习", "6-key practice"); }
+const char *i18n_midi_hub_hint(void) { return pick("B进入 A回音色", "B enter A SF2"); }
+const char *i18n_midi_prac_free(void) { return pick("自由弹", "Free play"); }
+const char *i18n_midi_prac_follow(void) { return pick("跟奏", "Follow"); }
+const char *i18n_midi_prac_hint(void) { return pick("长按B切换 长按A返回", "Hold B:mode Hold A:back"); }
+const char *i18n_midi_bt_blocked(void) {
+    return pick("蓝牙已连接\n请先断开蓝牙\n再使用 MIDI",
+                "Bluetooth on\nDisconnect BT\nto use MIDI");
+}

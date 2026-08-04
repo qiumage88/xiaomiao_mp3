@@ -58,6 +58,9 @@ void audio_sink_log_heap(void);
 #if XIAOMIAO_FEATURE_BT_AUDIO
 #include "bt_a2dp.h"
 void audio_sink_set_avrcp_handler(bt_avrcp_cmd_cb_t cb);
+/** Optional hook when A2DP connect state changes (e.g. stop MIDI). */
+typedef void (*audio_sink_bt_conn_hook_t)(bool connected);
+void audio_sink_set_bt_conn_hook(audio_sink_bt_conn_hook_t hook);
 #endif
 
 #endif /* XIAOMIAO_AUDIO_SINK_H */

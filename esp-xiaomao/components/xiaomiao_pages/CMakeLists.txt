@@ -14,6 +14,7 @@ idf_component_register(
         "daily_cut_page.c"
         "idiom_page.c"
         "poem_page.c"
+        "midi_page.c"
         "sd_required_page.c"
         "music/player_page.c"
         "music/list_page.c"

@@ -17,6 +17,7 @@
 #endif
 
 #include <stdio.h>
+#include <string.h>
 
 /* Match menu_page list metrics. */
 #define SET_ROW_H       18
@@ -41,6 +42,15 @@ typedef enum {
     SET_MODE_DIALOG,
 } settings_mode_t;
 
+typedef enum {
+    TIME_FIELD_YEAR = 0,
+    TIME_FIELD_MONTH,
+    TIME_FIELD_DAY,
+    TIME_FIELD_HOUR,
+    TIME_FIELD_MIN,
+    TIME_FIELD_COUNT,
+} time_field_t;
+
 static lv_obj_t *s_scr;
 static lv_obj_t *s_hdr_title;
 static lv_obj_t *s_hdr_pos;
@@ -58,6 +68,7 @@ static const lv_font_t *s_font;
 static settings_item_t s_sel = SET_ITEM_LANGUAGE;
 static uint32_t s_list_top;
 static settings_mode_t s_mode = SET_MODE_LIST;
+static time_field_t s_time_field = TIME_FIELD_YEAR;
 
 static const uint16_t k_idle_presets_sec[] = {15, 30, 60, 120, 180, 300};
 #define IDLE_PRESET_COUNT ((uint32_t)(sizeof(k_idle_presets_sec) / sizeof(k_idle_presets_sec[0])))
@@ -76,6 +87,135 @@ static void format_key_lock_sec(uint16_t sec, char *buf, size_t len)
     } else {
         snprintf(buf, len, "%us", (unsigned)sec);
     }
+}
+
+static int days_in_month(int year, int mon0)
+{
+    static const int k_days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    int dim = k_days[mon0 < 0 ? 0 : (mon0 > 11 ? 11 : mon0)];
+    if (mon0 == 1) {
+        bool leap = ((year % 4 == 0) && (year % 100 != 0)) || (year % 400 == 0);
+        if (leap) {
+            dim = 29;
+        }
+    }
+    return dim;
+}
+
+static void clamp_tm_day(struct tm *t)
+{
+    int year = t->tm_year + 1900;
+    int dim = days_in_month(year, t->tm_mon);
+    if (t->tm_mday > dim) {
+        t->tm_mday = dim;
+    }
+    if (t->tm_mday < 1) {
+        t->tm_mday = 1;
+    }
+}
+
+static const char *time_field_name(time_field_t field)
+{
+    switch (field) {
+    case TIME_FIELD_YEAR:
+        return i18n_time_year();
+    case TIME_FIELD_MONTH:
+        return i18n_time_month();
+    case TIME_FIELD_DAY:
+        return i18n_time_day();
+    case TIME_FIELD_HOUR:
+        return i18n_time_hour();
+    case TIME_FIELD_MIN:
+        return i18n_time_min();
+    default:
+        return "";
+    }
+}
+
+static void format_datetime_edit(const struct tm *t, time_field_t field, char *buf, size_t len)
+{
+    char y[12], m[8], d[8], h[8], mi[8];
+    snprintf(y, sizeof(y), field == TIME_FIELD_YEAR ? "[%04d]" : "%04d", t->tm_year + 1900);
+    snprintf(m, sizeof(m), field == TIME_FIELD_MONTH ? "[%02d]" : "%02d", t->tm_mon + 1);
+    snprintf(d, sizeof(d), field == TIME_FIELD_DAY ? "[%02d]" : "%02d", t->tm_mday);
+    snprintf(h, sizeof(h), field == TIME_FIELD_HOUR ? "[%02d]" : "%02d", t->tm_hour);
+    snprintf(mi, sizeof(mi), field == TIME_FIELD_MIN ? "[%02d]" : "%02d", t->tm_min);
+    snprintf(buf, len, "%s-%s-%s\n%s:%s  %s", y, m, d, h, mi, time_field_name(field));
+}
+
+static void time_field_adjust(int dir)
+{
+    struct tm tm_now;
+    if (!board_time_get_local(&tm_now)) {
+        return;
+    }
+
+    switch (s_time_field) {
+    case TIME_FIELD_YEAR: {
+        int year = tm_now.tm_year + 1900 + (dir > 0 ? 1 : -1);
+        if (year < 2000) {
+            year = 2000;
+        }
+        if (year > 2099) {
+            year = 2099;
+        }
+        tm_now.tm_year = year - 1900;
+        clamp_tm_day(&tm_now);
+        break;
+    }
+    case TIME_FIELD_MONTH: {
+        int mon = tm_now.tm_mon + (dir > 0 ? 1 : -1);
+        if (mon < 0) {
+            mon = 11;
+        }
+        if (mon > 11) {
+            mon = 0;
+        }
+        tm_now.tm_mon = mon;
+        clamp_tm_day(&tm_now);
+        break;
+    }
+    case TIME_FIELD_DAY: {
+        int year = tm_now.tm_year + 1900;
+        int dim = days_in_month(year, tm_now.tm_mon);
+        int day = tm_now.tm_mday + (dir > 0 ? 1 : -1);
+        if (day < 1) {
+            day = dim;
+        }
+        if (day > dim) {
+            day = 1;
+        }
+        tm_now.tm_mday = day;
+        break;
+    }
+    case TIME_FIELD_HOUR: {
+        int hour = tm_now.tm_hour + (dir > 0 ? 1 : -1);
+        if (hour < 0) {
+            hour = 23;
+        }
+        if (hour > 23) {
+            hour = 0;
+        }
+        tm_now.tm_hour = hour;
+        break;
+    }
+    case TIME_FIELD_MIN: {
+        int min = tm_now.tm_min + (dir > 0 ? 1 : -1);
+        if (min < 0) {
+            min = 59;
+        }
+        if (min > 59) {
+            min = 0;
+        }
+        tm_now.tm_min = min;
+        tm_now.tm_sec = 0;
+        break;
+    }
+    default:
+        break;
+    }
+
+    board_time_set_local(&tm_now);
 }
 
 static uint32_t base_item_count(void)
@@ -187,9 +327,10 @@ static void item_text(settings_item_t item, char *buf, size_t len)
         break;
     case SET_ITEM_TIME:
         if (board_time_get_local(&tm_now)) {
-            snprintf(buf, len, "%s: %02d:%02d", i18n_set_time(), tm_now.tm_hour, tm_now.tm_min);
+            snprintf(buf, len, "%s: %02d-%02d %02d:%02d", i18n_set_time(),
+                     tm_now.tm_mon + 1, tm_now.tm_mday, tm_now.tm_hour, tm_now.tm_min);
         } else {
-            snprintf(buf, len, "%s: --:--", i18n_set_time());
+            snprintf(buf, len, "%s: --", i18n_set_time());
         }
         break;
     case SET_ITEM_THEME:
@@ -335,9 +476,9 @@ static void dialog_refresh(void)
     case SET_ITEM_TIME:
         snprintf(title, sizeof(title), "%s", i18n_set_time());
         if (board_time_get_local(&tm_now)) {
-            snprintf(value, sizeof(value), "%02d:%02d", tm_now.tm_hour, tm_now.tm_min);
+            format_datetime_edit(&tm_now, s_time_field, value, sizeof(value));
         } else {
-            snprintf(value, sizeof(value), "--:--");
+            snprintf(value, sizeof(value), "--");
         }
         break;
     case SET_ITEM_THEME:
@@ -376,6 +517,13 @@ static void dialog_refresh(void)
 
     lv_label_set_text(s_dlg_title, title);
     lv_label_set_text(s_dlg_value, value);
+    if (s_sel == SET_ITEM_TIME) {
+        lv_label_set_text(s_dlg_hint, i18n_dlg_time_hint());
+        lv_obj_align(s_dlg_value, LV_ALIGN_TOP_MID, 0, 14);
+    } else {
+        lv_label_set_text(s_dlg_hint, i18n_dlg_hint());
+        lv_obj_align(s_dlg_value, LV_ALIGN_TOP_MID, 0, 18);
+    }
     if (show_bar) {
         lv_obj_clear_flag(s_dlg_bar, LV_OBJ_FLAG_HIDDEN);
         lv_bar_set_value(s_dlg_bar, bar_val, LV_ANIM_OFF);
@@ -387,6 +535,9 @@ static void dialog_refresh(void)
 static void dialog_open(void)
 {
     s_mode = SET_MODE_DIALOG;
+    if (s_sel == SET_ITEM_TIME) {
+        s_time_field = TIME_FIELD_YEAR;
+    }
     lv_obj_clear_flag(s_dlg, LV_OBJ_FLAG_HIDDEN);
     if (s_hint) {
         lv_obj_add_flag(s_hint, LV_OBJ_FLAG_HIDDEN);
@@ -430,7 +581,7 @@ static void dialog_adjust(int dir)
         app_prefs_set_lang(app_prefs_get_lang() == APP_LANG_ZH ? APP_LANG_EN : APP_LANG_ZH);
         break;
     case SET_ITEM_TIME:
-        board_time_adjust_hours(dir > 0 ? 1 : -1);
+        time_field_adjust(dir);
         break;
     case SET_ITEM_THEME: {
         int next = (int)ui_theme_current_id() + (dir > 0 ? 1 : -1);
@@ -555,9 +706,9 @@ static lv_obj_t *create_settings_screen(void)
     lv_obj_set_style_text_color(s_hint, ui_color(th->text_dim), 0);
     lv_obj_align(s_hint, LV_ALIGN_BOTTOM_MID, 0, -4);
 
-    /* Modal dialog overlay */
+    /* Modal dialog overlay — tall enough for date+time two-line value. */
     s_dlg = lv_obj_create(scr);
-    lv_obj_set_size(s_dlg, sw - 16, 78);
+    lv_obj_set_size(s_dlg, sw - 16, 86);
     lv_obj_align(s_dlg, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_style_bg_color(s_dlg, ui_color(th->panel), 0);
     lv_obj_set_style_border_color(s_dlg, ui_color(th->accent), 0);
@@ -575,11 +726,12 @@ static lv_obj_t *create_settings_screen(void)
     s_dlg_value = lv_label_create(s_dlg);
     lv_obj_set_style_text_font(s_dlg_value, s_font, 0);
     lv_obj_set_style_text_color(s_dlg_value, ui_color(th->text), 0);
+    lv_obj_set_style_text_align(s_dlg_value, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(s_dlg_value, LV_ALIGN_TOP_MID, 0, 18);
 
     s_dlg_bar = lv_bar_create(s_dlg);
     lv_obj_set_size(s_dlg_bar, sw - 40, 8);
-    lv_obj_align(s_dlg_bar, LV_ALIGN_TOP_MID, 0, 38);
+    lv_obj_align(s_dlg_bar, LV_ALIGN_TOP_MID, 0, 42);
     lv_bar_set_range(s_dlg_bar, 0, 100);
     lv_obj_set_style_bg_color(s_dlg_bar, ui_color(th->panel_lite), LV_PART_MAIN);
     lv_obj_set_style_bg_color(s_dlg_bar, ui_color(th->accent), LV_PART_INDICATOR);
@@ -676,17 +828,23 @@ void settings_page_on_key(uint32_t key)
     if (s_mode == SET_MODE_DIALOG) {
         switch (key) {
         case LV_KEY_LEFT:
-            dialog_adjust(-1);
+            if (s_sel == SET_ITEM_TIME) {
+                s_time_field = (time_field_t)((s_time_field + TIME_FIELD_COUNT - 1) % TIME_FIELD_COUNT);
+                dialog_refresh();
+            } else {
+                dialog_adjust(-1);
+            }
             break;
         case LV_KEY_RIGHT:
-            dialog_adjust(1);
-            break;
-        case LV_KEY_UP:
-            if (s_sel == SET_ITEM_BRIGHTNESS || s_sel == SET_ITEM_IDLE_TIME) {
-                dialog_adjust(1);
+            if (s_sel == SET_ITEM_TIME) {
+                s_time_field = (time_field_t)((s_time_field + 1) % TIME_FIELD_COUNT);
+                dialog_refresh();
             } else {
                 dialog_adjust(1);
             }
+            break;
+        case LV_KEY_UP:
+            dialog_adjust(1);
             break;
         case LV_KEY_DOWN:
             dialog_adjust(-1);
