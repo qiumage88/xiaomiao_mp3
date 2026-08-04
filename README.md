@@ -432,9 +432,15 @@ xiaomao-main/
 └── esp-xiaomao/                       # ESP-IDF 固件
     ├── components/
     ├── main/
+    ├── sd_template/                   # 拷到 MicroSD 的示例资源
+    │   ├── midi/                      # 示例 .mid
+    │   ├── soundfonts/                # 示例 .sf2（microgm-opt 等）
+    │   ├── vocab/ / idiom/ / poem/    # 单词斩 / 成语 / 诗词（含 audio MP3）
+    │   └── ...
     └── README.md
 ```
 
+整卡资源可直接复制 `esp-xiaomao/sd_template/` 到 SD 卡根目录（或按子目录放入对应路径）。
 ---
 
 ## 许可证与致谢
