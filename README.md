@@ -2,10 +2,24 @@
 
 基于学而思 ESP32 小喵掌机的开源固件：LVGL 界面、本地音乐、蓝牙音频、电子书、传感器与系统设置。
 
+---
+
+# ⬇️ 快速开始（请先看这里）
+
+## 1. 下载并烧录固件（v1.1.0）
+
+**→ [`bin/xiaomiao_flash_16MB_v1.1.0.bin`](bin/xiaomiao_flash_16MB_v1.1.0.bin)**（烧录地址 **`0x0`**，Flash **16MB**，DIO / 40MHz）
+
+## 2. 拷贝 SD 卡资源
+
+**→ [`esp-xiaomao/sd_template/`](esp-xiaomao/sd_template/)**  
+把该目录内容复制到 MicroSD（含音乐目录、`midi/`、`soundfonts/`、单词/成语/诗词及朗读音频）。
+
+---
+
 固件工程：[`esp-xiaomao/`](esp-xiaomao/)  
 硬件改装：[`docs/硬件改装_PCM5102与背光.md`](docs/硬件改装_PCM5102与背光.md)  
-一键烧录镜像：[`bin/xiaomiao_flash_16MB_v1.1.0.bin`](bin/xiaomiao_flash_16MB_v1.1.0.bin)（地址 `0x0`，**v1.1.0**） · 原理图：[`sch/schematic.pdf`](sch/schematic.pdf)  
-主频/功耗估算：[`docs/功耗与主频估算.md`](docs/功耗与主频估算.md)
+原理图：[`sch/schematic.pdf`](sch/schematic.pdf) · 主频/功耗：[`docs/功耗与主频估算.md`](docs/功耗与主频估算.md)
 
 ![xiaomiao](img/xiaomiao.png)
 
