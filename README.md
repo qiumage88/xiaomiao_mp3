@@ -402,14 +402,7 @@ python -m esptool --chip esp32 merge_bin -o ../bin/xiaomiao_flash_16MB_tts.bin \
 esptool.py --chip esp32 -p COMx write_flash 0x0 bin/xiaomiao_flash_4MB_v1.1.1.bin
 ```
 
-### 分文件烧录（可选）
-
-| 文件 | 地址 |
-|------|------|
-| `bin/bootloader_v1.1.1.bin` | `0x1000` |
-| `bin/partition-table_v1.1.1.bin` | `0x8000` |
-| `bin/xiaomiao_v1.1.1.bin` | `0x10000` |
-| `bin/xiaomiao_flash_4MB_v1.1.1.bin`（合并包） | `0x0` |
+上一版：[`bin/xiaomiao_flash_4MB_v1.1.0.bin`](bin/xiaomiao_flash_4MB_v1.1.0.bin)
 
 ### 从源码编译
 
@@ -432,11 +425,9 @@ idf.py -p COMx flash monitor         # 含 voice_data
 ```text
 xiaomao-main/
 ├── README.md                          # 本手册
-├── bin/                               # 预编译固件
-│   ├── xiaomiao_flash_4MB_v1.1.1.bin  # 一键烧录（从 0x0，4MB）
-│   ├── xiaomiao.bin                   # 仅 app（0x10000）
-│   ├── bootloader.bin
-│   └── partition-table.bin
+├── bin/                               # 预编译固件（仅一键打包）
+│   ├── xiaomiao_flash_4MB_v1.1.1.bin  # 当前版（0x0，4MB）
+│   └── xiaomiao_flash_4MB_v1.1.0.bin  # 上一版（0x0，4MB）
 ├── docs/
 │   └── 硬件改装_PCM5102与背光.md
 ├── img/                               # 外观 / 改装参考图
