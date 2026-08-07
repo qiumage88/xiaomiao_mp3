@@ -1,6 +1,6 @@
 # Name,   Type, SubType, Offset,  Size, Flags
-# 16MB Flash + full xiaoxin voice (~3.82MB) in voice_data → PSRAM at runtime.
+# Default 4MB Flash (TTS off). Compatible with stock XiaoMiao modules.
+# For ebook TTS on 16MB Flash, use partitions_tts_16mb.csv instead.
 nvs,      data, nvs,     ,        0x6000,
 phy_init, data, phy,     ,        0x1000,
 factory,  app,  factory, ,        2M,
-voice_data, data, fat,   ,        4M,

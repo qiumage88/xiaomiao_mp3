@@ -6,9 +6,9 @@
 
 # ⬇️ 快速开始（请先看这里）
 
-## 1. 下载并烧录固件（v1.1.0）
+## 1. 下载并烧录固件（v1.1.1）
 
-**→ [`bin/xiaomiao_flash_16MB_v1.1.0.bin`](bin/xiaomiao_flash_16MB_v1.1.0.bin)**（烧录地址 **`0x0`**，Flash **16MB**，DIO / 40MHz）
+**→ [`bin/xiaomiao_flash_4MB_v1.1.1.bin`](bin/xiaomiao_flash_4MB_v1.1.1.bin)**（烧录地址 **`0x0`**，Flash **4MB**，DIO / 40MHz）
 
 ## 2. 拷贝 SD 卡资源
 
@@ -51,7 +51,7 @@
 | 传感器 | 光照、热敏温度 |
 | 设置 | 语言、时间、主题、息屏、亮度、自动锁屏、蓝牙 |
 
-> **Flash**：常见 **16MB Flash + 8MB PSRAM**（亦有 4MB 板）。默认 **`XIAOMIAO_FEATURE_TTS=0`**（无朗读、无 `voice_data` 分区）。启用 TTS 见下文「启用电子书 TTS」。
+> **Flash**：默认按 **4MB Flash** 构建（兼容多数小喵模组）。常见另有 16MB Flash + PSRAM 板。默认 **`XIAOMIAO_FEATURE_TTS=0`**（无朗读、无 `voice_data` 分区）。启用 TTS 见下文「启用电子书 TTS」。
 
 ---
 
@@ -336,7 +336,7 @@
 
 - `XIAOMIAO_FEATURE_TTS`：**0**（电子书无朗读）
 - 分区：`partitions.csv`（`factory` 2MB，无 `voice_data`）
-- Flash Size：sdkconfig 默认 **16MB**（4MB 板请改 `sdkconfig.defaults` / menuconfig）
+- Flash Size：sdkconfig 默认 **4MB**（兼容多数板子；16MB TTS 见下节）
 - SPIRAM：开启（BT/解码更稳；无 PSRAM 可关）
 - CPU：**常驻 240 MHz**（不做动态降频）
 
@@ -346,24 +346,35 @@ idf.py build
 idf.py -p COMx flash
 ```
 
-### 启用电子书 TTS（可选）
+合并 4MB 镜像：
+
+```bash
+python -m esptool --chip esp32 merge_bin -o ../bin/xiaomiao_flash_4MB.bin \
+  --flash_mode dio --flash_freq 40m --flash_size 4MB \
+  0x1000 build/bootloader/bootloader.bin \
+  0x8000 build/partition_table/partition-table.bin \
+  0x10000 build/xiaomiao.bin
+```
+
+### 启用电子书 TTS（可选，需 16MB Flash）
 
 - 将 `XIAOMIAO_FEATURE_TTS` 改为 **1**
 - 分区改用 `partitions_tts_16mb.csv`（`factory` 2MB + `voice_data` 4MB）
+- sdkconfig Flash Size 改为 **16MB**
 - 模组需 **16MB Flash + PSRAM**；音库完整 **xiaoxin**（约 3.82MB）启动时读入 PSRAM
 
 ```bash
 cd esp-xiaomao
 python scripts/fetch_tts_assets.py   # 若缺少 lib / xiaoxin.dat
-# sdkconfig: PARTITION_TABLE → partitions_tts_16mb.csv
+# sdkconfig: PARTITION_TABLE → partitions_tts_16mb.csv，Flash Size → 16MB
 idf.py build
 idf.py -p COMx flash                 # 烧 app + voice_data
 ```
 
-合并 16MB 镜像示例（`voice_data` 偏移常见 `0x210000`）：
+自行合并 16MB TTS 镜像示例（`voice_data` 偏移常见 `0x210000`，仓库不提供预编译 16MB 包）：
 
 ```bash
-python -m esptool --chip esp32 merge_bin -o ../bin/xiaomiao_flash_16MB.bin \
+python -m esptool --chip esp32 merge_bin -o ../bin/xiaomiao_flash_16MB_tts.bin \
   --flash_mode dio --flash_freq 40m --flash_size 16MB \
   0x1000 build/bootloader/bootloader.bin \
   0x8000 build/partition_table/partition-table.bin \
@@ -371,46 +382,34 @@ python -m esptool --chip esp32 merge_bin -o ../bin/xiaomiao_flash_16MB.bin \
   0x210000 components/esp_tts_chinese/voice/esp_tts_voice_data_xiaoxin.dat
 ```
 
-### 一键烧录（16MB，v1.1.0）
+### 一键烧录（4MB，v1.1.1）
 
 推荐下载合并镜像（含 bootloader + 分区表 + app）：
 
-- [`bin/xiaomiao_flash_16MB_v1.1.0.bin`](bin/xiaomiao_flash_16MB_v1.1.0.bin) → 地址 **`0x0`**
+- [`bin/xiaomiao_flash_4MB_v1.1.1.bin`](bin/xiaomiao_flash_4MB_v1.1.1.bin) → 地址 **`0x0`**
 
 用 [Flash 下载工具](https://www.espressif.com/zh-hans/support/download/other-tools)：
 
 1. ChipType 选 **ESP32**，WorkMode 选 **Develop**，LoadMode 选 **UART**
-2. 只勾选一行：文件选 `xiaomiao_flash_16MB_v1.1.0.bin`
+2. 只勾选一行：文件选 `xiaomiao_flash_4MB_v1.1.1.bin`
 3. 地址填 **`0x0`**
-4. SPI MODE：**DIO**，Flash Size：**16MB**，SPEED：40MHz
+4. SPI MODE：**DIO**，Flash Size：**4MB**，SPEED：40MHz
 5. 选 COM 口 → **START**
 
 命令行等价：
 
 ```bash
-esptool.py --chip esp32 -p COMx write_flash 0x0 bin/xiaomiao_flash_16MB_v1.1.0.bin
+esptool.py --chip esp32 -p COMx write_flash 0x0 bin/xiaomiao_flash_4MB_v1.1.1.bin
 ```
 
-旧 4MB 包（历史保留）：[`bin/xiaomiao_flash_4MB.bin`](bin/xiaomiao_flash_4MB.bin)
-
-### 单独烧录应用分区
-
-仅更新 app（板子上已有匹配的 bootloader/分区表）时，可用：
-
-- [`bin/xiaomiao_v1.1.0.bin`](bin/xiaomiao_v1.1.0.bin) → 地址 **`0x10000`**
-
-```bash
-esptool.py --chip esp32 -p COMx write_flash 0x10000 bin/xiaomiao_v1.1.0.bin
-```
-
-分文件地址对照：
+### 分文件烧录（可选）
 
 | 文件 | 地址 |
 |------|------|
-| `bin/bootloader_v1.1.0.bin` | `0x1000` |
-| `bin/partition-table_v1.1.0.bin` | `0x8000` |
-| `bin/xiaomiao_v1.1.0.bin` | `0x10000` |
-| `bin/xiaomiao_flash_16MB_v1.1.0.bin`（合并包） | `0x0` |
+| `bin/bootloader_v1.1.1.bin` | `0x1000` |
+| `bin/partition-table_v1.1.1.bin` | `0x8000` |
+| `bin/xiaomiao_v1.1.1.bin` | `0x10000` |
+| `bin/xiaomiao_flash_4MB_v1.1.1.bin`（合并包） | `0x0` |
 
 ### 从源码编译
 
@@ -434,7 +433,7 @@ idf.py -p COMx flash monitor         # 含 voice_data
 xiaomao-main/
 ├── README.md                          # 本手册
 ├── bin/                               # 预编译固件
-│   ├── xiaomiao_flash_4MB.bin/.img    # 一键烧录（从 0x0）
+│   ├── xiaomiao_flash_4MB_v1.1.1.bin  # 一键烧录（从 0x0，4MB）
 │   ├── xiaomiao.bin                   # 仅 app（0x10000）
 │   ├── bootloader.bin
 │   └── partition-table.bin
