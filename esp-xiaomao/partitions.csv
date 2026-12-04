@@ -1,6 +1,7 @@
 # Name,   Type, SubType, Offset,  Size, Flags
-# Default 4MB Flash (TTS off). Compatible with stock XiaoMiao modules.
+# Single-app 4MB layout: one factory partition uses nearly all flash after NVS/PHY.
+# (No OTA dual slots; leftover ~2MB folded into app for embedded pet anims.)
 # For ebook TTS on 16MB Flash, use partitions_tts_16mb.csv instead.
 nvs,      data, nvs,     ,        0x6000,
 phy_init, data, phy,     ,        0x1000,
-factory,  app,  factory, ,        2M,
+factory,  app,  factory, ,        0x3F0000,

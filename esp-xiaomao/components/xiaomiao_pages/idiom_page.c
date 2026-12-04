@@ -3,6 +3,7 @@
  * @brief 成语斩 — daily 5 idioms with recite MP3.
  */
 #include "idiom_page.h"
+#include "home_wallpaper.h"
 
 #include "xiaomiao_features.h"
 
@@ -576,6 +577,7 @@ static void ensure_ui(void)
     lv_obj_set_style_bg_color(s_scr, ui_color(th->bg), 0);
     lv_obj_set_style_pad_all(s_scr, 0, 0);
     lv_obj_clear_flag(s_scr, LV_OBJ_FLAG_SCROLLABLE);
+    ui_wallpaper_attach(s_scr);
 
     s_hdr = lv_label_create(s_scr);
     lv_obj_set_style_text_font(s_hdr, s_font, 0);

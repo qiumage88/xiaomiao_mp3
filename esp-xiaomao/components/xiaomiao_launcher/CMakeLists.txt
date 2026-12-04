@@ -18,4 +18,5 @@ idf_component_register(
         xiaomiao_audio
         apps_music
         xiaomiao_tts
+        bt_audio
 )

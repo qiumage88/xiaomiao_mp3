@@ -1,4 +1,5 @@
 #include "sensors_page.h"
+#include "home_wallpaper.h"
 
 #include "adc_sensors.h"
 #include "app_i18n.h"
@@ -9,7 +10,7 @@
 #include <stdio.h>
 
 static lv_obj_t *s_scr;
-static lv_obj_t *s_temp;
+static lv_obj_t *s_bat;
 static lv_obj_t *s_humi;
 static lv_obj_t *s_light;
 static const lv_font_t *s_font;
@@ -20,14 +21,15 @@ static void refresh_values(void)
     char buf[48];
 
     if (r.valid) {
-        snprintf(buf, sizeof(buf), "%s: %.1f C", i18n_temp(), r.temp_c);
-        lv_label_set_text(s_temp, buf);
+        snprintf(buf, sizeof(buf), "%s: %d%%  %.2fV",
+                 i18n_battery(), r.bat_pct, r.bat_mv / 1000.0f);
+        lv_label_set_text(s_bat, buf);
         snprintf(buf, sizeof(buf), "%s: %s", i18n_humidity(), i18n_humidity_na());
         lv_label_set_text(s_humi, buf);
         snprintf(buf, sizeof(buf), "%s: %d%%", i18n_light(), r.light_pct);
         lv_label_set_text(s_light, buf);
     } else {
-        lv_label_set_text(s_temp, "--");
+        lv_label_set_text(s_bat, "--");
         lv_label_set_text(s_humi, "--");
         lv_label_set_text(s_light, "--");
     }
@@ -43,6 +45,7 @@ static lv_obj_t *create_screen(void)
     lv_obj_set_style_bg_color(scr, ui_color(th->bg), 0);
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    ui_wallpaper_attach(scr);
 
     lv_obj_t *hdr = lv_label_create(scr);
     lv_label_set_text(hdr, i18n_sensors_title());
@@ -50,10 +53,10 @@ static lv_obj_t *create_screen(void)
     lv_obj_set_style_text_color(hdr, ui_color(th->accent), 0);
     lv_obj_align(hdr, LV_ALIGN_TOP_MID, 0, 6);
 
-    s_temp = lv_label_create(scr);
-    lv_obj_set_style_text_font(s_temp, s_font, 0);
-    lv_obj_set_style_text_color(s_temp, ui_color(th->text), 0);
-    lv_obj_align(s_temp, LV_ALIGN_TOP_LEFT, 8, 30);
+    s_bat = lv_label_create(scr);
+    lv_obj_set_style_text_font(s_bat, s_font, 0);
+    lv_obj_set_style_text_color(s_bat, ui_color(th->text), 0);
+    lv_obj_align(s_bat, LV_ALIGN_TOP_LEFT, 8, 30);
 
     s_humi = lv_label_create(scr);
     lv_obj_set_style_text_font(s_humi, s_font, 0);
@@ -91,7 +94,7 @@ static void destroy_ui(void)
     }
     lv_obj_t *old = s_scr;
     s_scr = NULL;
-    s_temp = NULL;
+    s_bat = NULL;
     s_humi = NULL;
     s_light = NULL;
     lv_obj_del_async(old);

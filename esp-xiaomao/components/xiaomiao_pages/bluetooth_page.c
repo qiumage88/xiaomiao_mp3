@@ -3,6 +3,7 @@
  * @brief Bluetooth settings — power, connected name, scan, device list.
  */
 #include "bluetooth_page.h"
+#include "home_wallpaper.h"
 
 #include "app_i18n.h"
 #include "audio_sink.h"
@@ -93,7 +94,6 @@ static void list_refresh(void)
     if (!s_scr) {
         return;
     }
-    const ui_theme_t *th = ui_theme_get();
     uint32_t total = bt_item_count();
 
     lv_label_set_text(s_hdr_title, i18n_bt_title());
@@ -121,13 +121,15 @@ static void list_refresh(void)
         lv_obj_clear_flag(row, LV_OBJ_FLAG_HIDDEN);
         lv_label_set_text(s_list_labels[r], text);
         if (idx == s_sel) {
-            lv_obj_add_state(row, LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(row, ui_color(th->panel_lite), 0);
+
+            ui_list_row_set_selected(row, s_list_labels[r], true);
             lv_label_set_long_mode(s_list_labels[r], LV_LABEL_LONG_SCROLL_CIRCULAR);
+
         } else {
-            lv_obj_clear_state(row, LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(row, ui_color(th->panel), 0);
+
+            ui_list_row_set_selected(row, s_list_labels[r], false);
             lv_label_set_long_mode(s_list_labels[r], LV_LABEL_LONG_DOT);
+
         }
     }
 }
@@ -193,6 +195,7 @@ static lv_obj_t *create_bt_screen(void)
     lv_obj_set_style_bg_color(scr, ui_color(th->bg), 0);
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    ui_wallpaper_attach(scr);
 
     s_hdr_title = lv_label_create(scr);
     lv_label_set_text(s_hdr_title, i18n_bt_title());
@@ -210,12 +213,7 @@ static lv_obj_t *create_bt_screen(void)
         lv_obj_t *row = lv_obj_create(scr);
         lv_obj_set_size(row, sw - 10, BT_ROW_H - 2);
         lv_obj_set_pos(row, 5, y);
-        lv_obj_set_style_bg_color(row, ui_color(th->panel), 0);
-        lv_obj_set_style_border_color(row, ui_color(th->accent), LV_STATE_CHECKED);
-        lv_obj_set_style_border_width(row, 0, 0);
-        lv_obj_set_style_border_width(row, 2, LV_STATE_CHECKED);
-        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_LEFT, LV_STATE_CHECKED);
-        lv_obj_set_style_radius(row, 3, 0);
+        ui_list_row_init(row);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
 
         lv_obj_t *lbl = lv_label_create(row);

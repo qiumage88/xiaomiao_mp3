@@ -78,6 +78,14 @@ bool board_time_get_local(struct tm *out)
     return true;
 }
 
+time_t board_time_get_epoch(void)
+{
+    if (!s_have_time) {
+        return 0;
+    }
+    return now_epoch();
+}
+
 void board_time_set_local(const struct tm *in)
 {
     if (!in) {

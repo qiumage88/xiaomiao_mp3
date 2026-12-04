@@ -1,4 +1,5 @@
 #include "about_page.h"
+#include "home_wallpaper.h"
 
 #include "app_i18n.h"
 #include "app_version.h"
@@ -41,6 +42,7 @@ static lv_obj_t *create_screen(void)
     lv_obj_set_style_bg_color(scr, ui_color(th->bg), 0);
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    ui_wallpaper_attach(scr);
 
     lv_obj_t *hdr = lv_label_create(scr);
     lv_label_set_text(hdr, i18n_about_title());

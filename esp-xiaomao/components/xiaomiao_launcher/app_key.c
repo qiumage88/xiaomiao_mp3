@@ -46,6 +46,9 @@
 #if XIAOMIAO_FEATURE_MIDI
 #include "midi_page.h"
 #endif
+#if XIAOMIAO_FEATURE_PET
+#include "pet_page.h"
+#endif
 #if XIAOMIAO_FEATURE_MUSIC_UI
 #include "list_page.h"
 #include "player_page.h"
@@ -122,6 +125,11 @@ void app_key_dispatch(uint32_t key)
 #if XIAOMIAO_FEATURE_MIDI
     case PAGE_MIDI:
         midi_page_on_key(key);
+        return;
+#endif
+#if XIAOMIAO_FEATURE_PET
+    case PAGE_PET:
+        pet_page_on_key(key);
         return;
 #endif
 #if XIAOMIAO_FEATURE_MUSIC_UI

@@ -56,6 +56,8 @@ static char      s_filename_scratch[256];
 static TaskHandle_t  s_music_task;
 static volatile bool s_track_finished;
 static bool          s_intent_playing;
+/** >=0: list/UI forced this absolute index; wins over Song_End auto-next. */
+static volatile int32_t s_force_track = -1;
 
 /** UI time cache — survives catalog_acquire / list enter; refresh on track change. */
 static uint16_t s_cached_total_sec;
@@ -64,6 +66,23 @@ static uint16_t s_cached_current_sec;
 static uint8_t get_file_format(const char *ext);
 static const char *get_extension(const char *fname);
 static void update_display_name(const char *fname);
+static void update_current_song_info(void);
+
+static bool apply_force_track_if_any(void)
+{
+    int32_t t = s_force_track;
+    if (t < 0) {
+        return false;
+    }
+    s_force_track = -1;
+    chosen_file_path_free();
+    if (s_total_files == 0 || (uint32_t)t >= s_total_files) {
+        return false;
+    }
+    s_current_index = (uint16_t)t;
+    update_current_song_info();
+    return true;
+}
 
 static bool entry_is_music(const struct dirent *entry, uint8_t *fmt_out)
 {
@@ -192,12 +211,32 @@ void music_mark_track_finished(void)
 void music_nav_after_song(void)
 {
     if (Music_Status == Song_Error) {
+        s_force_track = -1;
         Music_Status = Music_Exit;
+        return;
+    }
+    /* Forced index (list select) beats End/File/Next — arm before stop. */
+    if (s_force_track >= 0) {
+        apply_force_track_if_any();
+        music_mark_track_finished();
+        Music_Status = s_intent_playing ? Song_Prepare : Music_Exit;
+        return;
+    }
+    if (Music_Status == Song_File) {
+        if (chosen_file_path) {
+            play_specific_song(chosen_file_path);
+            chosen_file_path_free();
+        }
+        music_mark_track_finished();
+        Music_Status = s_intent_playing ? Song_Prepare : Music_Exit;
         return;
     }
     if (Music_Status == Song_End) {
         music_mark_track_finished();
-        if (Music_Switch_Method == Play_In_Order) {
+        if (chosen_file_path) {
+            play_specific_song(chosen_file_path);
+            chosen_file_path_free();
+        } else if (Music_Switch_Method == Play_In_Order) {
             play_next_song();
         } else if (Music_Switch_Method == Play_Randomly) {
             play_random_song();
@@ -208,22 +247,15 @@ void music_nav_after_song(void)
         return;
     }
     if (Music_Status == Song_Next) {
+        chosen_file_path_free();
         play_next_song();
         music_mark_track_finished();
         Music_Status = s_intent_playing ? Song_Prepare : Music_Exit;
         return;
     }
     if (Music_Status == Song_Previous) {
+        chosen_file_path_free();
         play_previous_song();
-        music_mark_track_finished();
-        Music_Status = s_intent_playing ? Song_Prepare : Music_Exit;
-        return;
-    }
-    if (Music_Status == Song_File) {
-        if (chosen_file_path) {
-            play_specific_song(chosen_file_path);
-            chosen_file_path_free();
-        }
         music_mark_track_finished();
         Music_Status = s_intent_playing ? Song_Prepare : Music_Exit;
         return;
@@ -509,9 +541,9 @@ void audio_play_task(void)
             Music_Status = Song_Next;
             break;
         }
-        /* Natural finish leaves status as Playing → End; UI next/prev already set */
+        /* Natural finish → End; list force / UI File|Next|Prev already set. */
         if (Music_Status == Song_Playing) {
-            Music_Status = Song_End;
+            Music_Status = (s_force_track >= 0) ? Song_File : Song_End;
         }
         music_nav_after_song();
         return;
@@ -577,14 +609,18 @@ static void request_prepare_play(void)
     s_track_finished = false;
     Music_Suspend_Flag = 0;
     if (Music_Status == Song_Playing || Music_Status == Song_Prepare) {
-        Music_Status = Song_End; /* force cleanup then we'll set Prepare */
+        /* Song_End would auto-advance; keep current track via Song_File. */
+        free(chosen_file_path);
+        chosen_file_path = s_pname ? strdup((char *)s_pname) : NULL;
+        Music_Status = Song_File;
         audio_sink_stop();
-        /* wait briefly for cleanup → nav may set Prepare if intent */
         for (int i = 0; i < 50 && Music_Status != Song_Prepare && Music_Status != Music_None; i++) {
             vTaskDelay(pdMS_TO_TICKS(10));
         }
     }
-    Music_Status = Song_Prepare;
+    if (Music_Status != Song_Prepare && Music_Status != Song_Playing) {
+        Music_Status = Song_Prepare;
+    }
 }
 
 /* ---- UI API ---- */
@@ -622,6 +658,7 @@ void apps_music_next(void)
 {
     bool was = s_intent_playing;
     s_intent_playing = was;
+    s_force_track = -1;
     if (Music_Status == Song_Playing || Music_Status == Song_Prepare) {
         Music_Status = Song_Next;
         audio_sink_stop();
@@ -636,6 +673,7 @@ void apps_music_next(void)
 void apps_music_prev(void)
 {
     bool was = s_intent_playing;
+    s_force_track = -1;
     if (Music_Status == Song_Playing || Music_Status == Song_Prepare) {
         Music_Status = Song_Previous;
         audio_sink_stop();
@@ -655,16 +693,38 @@ void apps_music_play_track(uint32_t track_idx)
 #if XIAOMIAO_FEATURE_MIDI
     midi_release();
 #endif
-    s_current_index = (uint16_t)track_idx;
-    update_current_song_info();
-    if (Music_Status == Song_Playing || Music_Status == Song_Prepare) {
+    apps_music_ensure_task();
+    s_intent_playing = true;
+    s_track_finished = false;
+    Music_Suspend_Flag = 0;
+
+    /*
+     * Arm force index BEFORE stop/SD I/O. Stopping a playing decode can make
+     * the music task hit Song_End→play_next while load_track_at() holds the
+     * SD bus; without this, selection N becomes N+1.
+     */
+    s_force_track = (int32_t)track_idx;
+
+    if (Music_Status == Song_Playing || Music_Status == Song_Prepare ||
+        Music_Status == Song_End || Music_Status == Song_Next ||
+        Music_Status == Song_Previous || Music_Status == Song_File) {
         Music_Status = Song_File;
-        free(chosen_file_path);
-        chosen_file_path = s_pname ? strdup((char *)s_pname) : NULL;
         audio_sink_stop();
-        s_intent_playing = true;
+        for (int i = 0; i < 100; i++) {
+            if (s_force_track < 0 &&
+                (Music_Status == Song_Prepare || Music_Status == Song_Playing ||
+                 Music_Status == Music_None || Music_Status == Music_Exit)) {
+                break;
+            }
+            vTaskDelay(pdMS_TO_TICKS(10));
+        }
+        if (s_force_track >= 0) {
+            apply_force_track_if_any();
+            Music_Status = Song_Prepare;
+        }
     } else {
-        request_prepare_play();
+        apply_force_track_if_any();
+        Music_Status = Song_Prepare;
     }
 }
 

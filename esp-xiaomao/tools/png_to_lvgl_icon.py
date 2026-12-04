@@ -118,6 +118,7 @@ def main() -> None:
 
     statebar_dir = root / "img" / "img_statebar"
     music_dir = root / "img" / "img_music"
+    pet_icon_dir = root / "img" / "img_pet" / "icons"
 
     statebar_map = {
         "battery_charge_fill": "battery-charge-fill.png",
@@ -140,26 +141,40 @@ def main() -> None:
         "music_pause": "\u6682\u505c.png",
     }
 
+    pet_map = {}
+    for kind in ("hunger", "mood", "clean", "health"):
+        for lv in range(4):
+            name = f"pet_icon_{kind}_{lv}"
+            pet_map[name] = f"{name}.png"
+
     sb_icons = [(n, statebar_dir / f, 16) for n, f in statebar_map.items()]
     mu_icons = [(n, music_dir / f, 20) for n, f in music_map.items()]
+    pet_icons = [(n, pet_icon_dir / f, 20) for n, f in pet_map.items()]
 
     sb_h, sb_c = generate_c_file(sb_icons, "STATUS_BAR_ICONS_H")
     mu_h, mu_c = generate_c_file(mu_icons, "MUSIC_ICONS_H")
+    pet_h, pet_c = generate_c_file(pet_icons, "PET_ICONS_H")
 
     sb_h_path = root / "components" / "xiaomiao_ui" / "status_bar_icons.h"
     sb_c_path = root / "components" / "xiaomiao_ui" / "status_bar_icons.c"
     mu_h_path = root / "components" / "xiaomiao_pages" / "music" / "music_icons.h"
     mu_c_path = root / "components" / "xiaomiao_pages" / "music" / "music_icons.c"
+    pet_h_path = root / "components" / "xiaomiao_pages" / "pet_icons.h"
+    pet_c_path = root / "components" / "xiaomiao_pages" / "pet_icons.c"
 
     sb_h_path.write_text(sb_h, encoding="utf-8")
     sb_c_path.write_text(sb_c, encoding="utf-8")
     mu_h_path.write_text(mu_h, encoding="utf-8")
     mu_c_path.write_text(mu_c, encoding="utf-8")
+    pet_h_path.write_text(pet_h, encoding="utf-8")
+    pet_c_path.write_text(pet_c, encoding="utf-8")
 
     print(f"Wrote {sb_h_path}")
     print(f"Wrote {sb_c_path}")
     print(f"Wrote {mu_h_path}")
     print(f"Wrote {mu_c_path}")
+    print(f"Wrote {pet_h_path}")
+    print(f"Wrote {pet_c_path}")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 #include "sd_required_page.h"
+#include "home_wallpaper.h"
 
 #include "app_i18n.h"
 #include "lvgl.h"
@@ -66,6 +67,7 @@ static lv_obj_t *create_screen(void)
     lv_obj_set_style_bg_color(scr, ui_color(th->bg), 0);
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    ui_wallpaper_attach(scr);
 
     lv_obj_t *dim = lv_obj_create(scr);
     lv_obj_set_size(dim, sw, sh);

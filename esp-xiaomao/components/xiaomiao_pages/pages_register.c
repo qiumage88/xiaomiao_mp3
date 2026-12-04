@@ -43,6 +43,9 @@
 #if XIAOMIAO_FEATURE_MIDI
 #include "midi_page.h"
 #endif
+#if XIAOMIAO_FEATURE_PET
+#include "pet_page.h"
+#endif
 #include "sd_required_page.h"
 #if XIAOMIAO_FEATURE_MUSIC_UI
 #include "list_page.h"
@@ -154,6 +157,10 @@ void pages_register_all(void)
 #if XIAOMIAO_FEATURE_MIDI
     midi_page_build();
     page_manager_register(PAGE_MIDI, &page_midi_interface);
+#endif
+#if XIAOMIAO_FEATURE_PET
+    pet_page_build();
+    page_manager_register(PAGE_PET, &page_pet_interface);
 #endif
 
     sd_required_page_build();

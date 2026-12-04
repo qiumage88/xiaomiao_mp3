@@ -1,4 +1,5 @@
 #include "menu_page.h"
+#include "home_wallpaper.h"
 
 #include <stdio.h>
 
@@ -42,6 +43,9 @@ static const char *lbl_daily_cut(void) { return i18n_menu_daily_cut(); }
 #if XIAOMIAO_FEATURE_MIDI
 static const char *lbl_midi(void) { return i18n_menu_midi(); }
 #endif
+#if XIAOMIAO_FEATURE_PET
+static const char *lbl_pet(void) { return i18n_menu_pet(); }
+#endif
 
 static const menu_entry_t s_items[] = {
 #if XIAOMIAO_FEATURE_MUSIC
@@ -49,6 +53,9 @@ static const menu_entry_t s_items[] = {
 #endif
 #if XIAOMIAO_FEATURE_MIDI
     { PAGE_MIDI, lbl_midi },
+#endif
+#if XIAOMIAO_FEATURE_PET
+    { PAGE_PET, lbl_pet },
 #endif
 #if XIAOMIAO_FEATURE_SETTINGS
     { PAGE_SETTINGS, lbl_settings },
@@ -120,12 +127,10 @@ static void list_refresh(void)
         lv_obj_clear_flag(s_rows[r], LV_OBJ_FLAG_HIDDEN);
 
         if (idx == s_sel) {
-            lv_obj_add_state(s_rows[r], LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(s_rows[r], ui_color(th->panel_lite), 0);
+            ui_list_row_set_selected(s_rows[r], s_labels[r], true);
             lv_label_set_long_mode(s_labels[r], LV_LABEL_LONG_SCROLL_CIRCULAR);
         } else {
-            lv_obj_clear_state(s_rows[r], LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(s_rows[r], ui_color(th->panel), 0);
+            ui_list_row_set_selected(s_rows[r], s_labels[r], false);
             lv_label_set_long_mode(s_labels[r], LV_LABEL_LONG_DOT);
         }
     }
@@ -141,6 +146,7 @@ static lv_obj_t *create_screen(void)
     lv_obj_set_style_bg_color(scr, ui_color(th->bg), 0);
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    ui_wallpaper_attach(scr);
 
     s_hdr_title = lv_label_create(scr);
     lv_label_set_text(s_hdr_title, i18n_menu_title());
@@ -158,12 +164,7 @@ static lv_obj_t *create_screen(void)
         lv_obj_t *row = lv_obj_create(scr);
         lv_obj_set_size(row, sw - 10, MENU_ROW_H - 2);
         lv_obj_set_pos(row, 5, y);
-        lv_obj_set_style_bg_color(row, ui_color(th->panel), 0);
-        lv_obj_set_style_border_color(row, ui_color(th->accent), LV_STATE_CHECKED);
-        lv_obj_set_style_border_width(row, 0, 0);
-        lv_obj_set_style_border_width(row, 2, LV_STATE_CHECKED);
-        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_LEFT, LV_STATE_CHECKED);
-        lv_obj_set_style_radius(row, 3, 0);
+        ui_list_row_init(row);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
 
         lv_obj_t *lbl = lv_label_create(row);

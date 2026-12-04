@@ -6,20 +6,24 @@
 #include <stdio.h>
 
 #define STATUS_BAR_COLOR_CONNECTED  0x4CAF50
-#define STATUS_BAR_VOL_RIGHT_PAD    1
+#define STATUS_BAR_COLOR_BAT_LOW    0xE53935
+#define STATUS_BAR_BAT_RIGHT_PAD    1
+#define STATUS_BAR_VOL_RIGHT_PAD    (STATUS_BAR_ICON_SIZE + 3)
 #define STATUS_BAR_VOL_AREA_W       28
+#define STATUS_BAR_RIGHT_AREA_W     (STATUS_BAR_VOL_AREA_W + STATUS_BAR_ICON_SIZE + 2)
 
 static lv_obj_t *s_bar;
 static lv_obj_t *s_icon_row;
-static lv_obj_t *s_line;
 static lv_obj_t *s_img_music;
 static lv_obj_t *s_img_bt;
 static lv_obj_t *s_img_lock;
 static lv_obj_t *s_img_vol;
 static lv_obj_t *s_vol_label;
+static lv_obj_t *s_img_bat;
 static status_bar_music_state_t s_music_state = STATUS_BAR_MUSIC_OFF;
 static status_bar_bt_state_t s_bt_state = STATUS_BAR_BT_OFF;
 static status_bar_lock_state_t s_lock_state = STATUS_BAR_LOCK_OFF;
+static status_bar_battery_state_t s_bat_state = STATUS_BAR_BATTERY_HIDDEN;
 static int s_vol_level = -1;
 static const lv_font_t *s_font;
 
@@ -31,6 +35,11 @@ static lv_color_t status_bar_text_color(void)
 static lv_color_t status_bar_connected_color(void)
 {
     return ui_color(STATUS_BAR_COLOR_CONNECTED);
+}
+
+static lv_color_t status_bar_bat_low_color(void)
+{
+    return ui_color(STATUS_BAR_COLOR_BAT_LOW);
 }
 
 static void style_status_icon(lv_obj_t *img, lv_color_t color)
@@ -102,6 +111,41 @@ static void update_lock_icon(void)
     }
 }
 
+static void update_battery_icon(void)
+{
+    if (!s_img_bat) {
+        return;
+    }
+
+    switch (s_bat_state) {
+    case STATUS_BAR_BATTERY_FULL:
+        lv_obj_clear_flag(s_img_bat, LV_OBJ_FLAG_HIDDEN);
+        lv_img_set_src(s_img_bat, &battery_fill);
+        style_status_icon(s_img_bat, status_bar_text_color());
+        break;
+    case STATUS_BAR_BATTERY_MID:
+        lv_obj_clear_flag(s_img_bat, LV_OBJ_FLAG_HIDDEN);
+        lv_img_set_src(s_img_bat, &battery_line);
+        style_status_icon(s_img_bat, status_bar_text_color());
+        break;
+    case STATUS_BAR_BATTERY_LOW:
+        lv_obj_clear_flag(s_img_bat, LV_OBJ_FLAG_HIDDEN);
+        lv_img_set_src(s_img_bat, &battery_low_fill);
+        style_status_icon(s_img_bat, status_bar_bat_low_color());
+        break;
+    case STATUS_BAR_BATTERY_CHARGE:
+        lv_obj_clear_flag(s_img_bat, LV_OBJ_FLAG_HIDDEN);
+        lv_img_set_src(s_img_bat, &battery_charge_fill);
+        style_status_icon(s_img_bat, status_bar_connected_color());
+        break;
+    default:
+        lv_obj_add_flag(s_img_bat, LV_OBJ_FLAG_HIDDEN);
+        break;
+    }
+
+    lv_obj_align(s_img_bat, LV_ALIGN_RIGHT_MID, -STATUS_BAR_BAT_RIGHT_PAD, 0);
+}
+
 static void update_volume_icon(void)
 {
     if (!s_img_vol || !s_vol_label) {
@@ -127,14 +171,10 @@ static void update_volume_icon(void)
 
 void status_bar_apply_theme(void)
 {
-    lv_color_t text = status_bar_text_color();
-
-    if (s_line) {
-        lv_obj_set_style_line_color(s_line, text, 0);
-    }
     update_music_icon();
     update_bt_icon();
     update_lock_icon();
+    update_battery_icon();
     update_volume_icon();
 }
 
@@ -158,7 +198,7 @@ void status_bar_create(lv_obj_t *parent, const lv_font_t *font)
 
     s_icon_row = lv_obj_create(s_bar);
     lv_obj_set_pos(s_icon_row, 2, 1);
-    lv_obj_set_size(s_icon_row, sw - STATUS_BAR_VOL_AREA_W - 4, STATUS_BAR_H - 2);
+    lv_obj_set_size(s_icon_row, sw - STATUS_BAR_RIGHT_AREA_W - 4, STATUS_BAR_H - 2);
     lv_obj_set_layout(s_icon_row, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(s_icon_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(s_icon_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -183,7 +223,12 @@ void status_bar_create(lv_obj_t *parent, const lv_font_t *font)
     lv_obj_set_size(s_img_lock, STATUS_BAR_ICON_SIZE, STATUS_BAR_ICON_SIZE);
     lv_obj_add_flag(s_img_lock, LV_OBJ_FLAG_HIDDEN);
 
-    /* Volume pinned to the far right edge (replaces former clock). */
+    /* Battery pinned to far right; volume sits just left of it. */
+    s_img_bat = lv_img_create(s_bar);
+    lv_img_set_src(s_img_bat, &battery_fill);
+    lv_obj_set_size(s_img_bat, STATUS_BAR_ICON_SIZE, STATUS_BAR_ICON_SIZE);
+    lv_obj_add_flag(s_img_bat, LV_OBJ_FLAG_HIDDEN);
+
     s_vol_label = lv_label_create(s_bar);
     if (font) {
         lv_obj_set_style_text_font(s_vol_label, font, 0);
@@ -197,19 +242,10 @@ void status_bar_create(lv_obj_t *parent, const lv_font_t *font)
     lv_obj_set_size(s_img_vol, STATUS_BAR_ICON_SIZE, STATUS_BAR_ICON_SIZE);
     lv_obj_add_flag(s_img_vol, LV_OBJ_FLAG_HIDDEN);
 
-    static lv_point_t line_pts[] = {{0, 0}, {159, 0}};
-    line_pts[1].x = sw - 1;
-
-    s_line = lv_line_create(parent);
-    lv_line_set_points(s_line, line_pts, 2);
-    lv_obj_set_pos(s_line, 0, STATUS_BAR_LINE_Y);
-    lv_obj_set_style_line_width(s_line, 1, 0);
-    lv_obj_set_style_line_color(s_line, text, 0);
-    lv_obj_set_style_line_opa(s_line, LV_OPA_COVER, 0);
-
     update_bt_icon();
     update_music_icon();
     update_lock_icon();
+    update_battery_icon();
     update_volume_icon();
 }
 
@@ -217,12 +253,12 @@ void status_bar_destroy(void)
 {
     s_bar = NULL;
     s_icon_row = NULL;
-    s_line = NULL;
     s_img_music = NULL;
     s_img_bt = NULL;
     s_img_lock = NULL;
     s_img_vol = NULL;
     s_vol_label = NULL;
+    s_img_bat = NULL;
 }
 
 void status_bar_set_music_state(status_bar_music_state_t state)
@@ -265,4 +301,31 @@ void status_bar_set_volume_level(int level)
     }
     s_vol_level = level;
     update_volume_icon();
+}
+
+void status_bar_set_battery_state(status_bar_battery_state_t state)
+{
+    if (s_bat_state == state) {
+        return;
+    }
+    s_bat_state = state;
+    update_battery_icon();
+    /* Volume pad depends on battery staying at far right. */
+    update_volume_icon();
+}
+
+void status_bar_set_battery_percent(int pct)
+{
+    status_bar_battery_state_t state;
+
+    if (pct < 0) {
+        state = STATUS_BAR_BATTERY_HIDDEN;
+    } else if (pct >= 70) {
+        state = STATUS_BAR_BATTERY_FULL;
+    } else if (pct >= 25) {
+        state = STATUS_BAR_BATTERY_MID;
+    } else {
+        state = STATUS_BAR_BATTERY_LOW;
+    }
+    status_bar_set_battery_state(state);
 }

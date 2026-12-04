@@ -29,3 +29,11 @@ void ui_theme_set_id(ui_theme_id_t id);
 const char *ui_theme_name(ui_theme_id_t id);
 lv_color_t ui_color(uint32_t hex);
 void ui_theme_load(void);
+
+/** Transparent list row chrome (no black panel box). Call once after create. */
+void ui_list_row_init(lv_obj_t *row);
+/**
+ * Apply menu-style selection: selected = accent fill + bg-colored text;
+ * unselected = transparent + normal text. label may be NULL.
+ */
+void ui_list_row_set_selected(lv_obj_t *row, lv_obj_t *label, bool selected);

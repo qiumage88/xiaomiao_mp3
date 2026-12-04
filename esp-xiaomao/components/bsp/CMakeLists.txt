@@ -9,6 +9,7 @@ idf_component_register(
         "board_time.c"
         "adc_sensors.c"
         "disp_idle.c"
+        "board_sleep.c"
         "backlight.c"
         "key_lock.c"
         "cpu_power.c"

@@ -21,6 +21,47 @@ const char *i18n_menu_vocab(void) { return pick("单词斩", "Vocab"); }
 const char *i18n_menu_idiom(void) { return pick("成语斩", "Idiom"); }
 const char *i18n_menu_poem(void) { return pick("诗词斩", "Poem"); }
 const char *i18n_menu_midi(void) { return pick("MIDI", "MIDI"); }
+const char *i18n_menu_pet(void) { return pick("宠物", "Pet"); }
+const char *i18n_pet_title(void) { return pick("宠物养成", "Pet Care"); }
+const char *i18n_pet_name(void) { return pick("鲸酱", "Kujira"); }
+const char *i18n_pet_hunger(void) { return pick("饥饿", "Hunger"); }
+const char *i18n_pet_mood(void) { return pick("心情", "Mood"); }
+const char *i18n_pet_clean(void) { return pick("清洁", "Clean"); }
+const char *i18n_pet_health(void) { return pick("健康", "Health"); }
+const char *i18n_pet_age(void) { return pick("年龄", "Age"); }
+const char *i18n_pet_hour_unit(void) { return pick("小时", "h"); }
+const char *i18n_pet_day_unit(void) { return pick("天", "d"); }
+const char *i18n_pet_stage_egg(void) { return pick("蛋", "Egg"); }
+const char *i18n_pet_stage_baby(void) { return pick("幼崽", "Baby"); }
+const char *i18n_pet_stage_child(void) { return pick("少年", "Kid"); }
+const char *i18n_pet_stage_teen(void) { return pick("青年", "Teen"); }
+const char *i18n_pet_stage_adult(void) { return pick("成年", "Adult"); }
+const char *i18n_pet_act_feed(void) { return pick("喂食", "Feed"); }
+const char *i18n_pet_act_play(void) { return pick("玩耍", "Play"); }
+const char *i18n_pet_act_clean(void) { return pick("清洁", "Clean"); }
+const char *i18n_pet_act_fit(void) { return pick("健身", "Fit"); }
+const char *i18n_pet_act_travel(void) { return pick("旅行", "Trip"); }
+const char *i18n_pet_hint(void) { return pick("L/R选 B执行 A返回", "L/R Sel B Do A Back"); }
+const char *i18n_pet_need_time(void) { return pick("请先设置日期时间", "Set date/time first"); }
+const char *i18n_pet_toast_feed(void) { return pick("吃饱啦!", "Yummy!"); }
+const char *i18n_pet_toast_play(void) { return pick("真开心!", "Fun!"); }
+const char *i18n_pet_toast_clean(void) { return pick("好干净!", "Fresh!"); }
+const char *i18n_pet_toast_fit(void) { return pick("练够啦!", "Pumped!"); }
+const char *i18n_pet_toast_travel(void) { return pick("旅途愉快!", "Bon voyage!"); }
+const char *i18n_pet_call_hungry(void) { return pick("饿了!", "Hungry!"); }
+const char *i18n_pet_call_bored(void) { return pick("好无聊!", "Bored!"); }
+const char *i18n_pet_call_dirty(void) { return pick("好脏!", "Dirty!"); }
+const char *i18n_pet_sick(void) { return pick("生病了...", "Sick..."); }
+const char *i18n_pet_sleeping(void) { return pick("睡觉中 Zzz", "Sleeping Zzz"); }
+const char *i18n_pet_need_medicine(void) { return pick("生病了,先吃药", "Sick — medicine first"); }
+const char *i18n_pet_medicine_ok(void) { return pick("药吃完了,好多了", "Medicine helped!"); }
+const char *i18n_pet_lights_off(void) { return pick("关灯睡觉~", "Lights out..."); }
+const char *i18n_pet_lights_on(void) { return pick("早上好!", "Good morning!"); }
+const char *i18n_pet_act_medicine(void) { return pick("吃药", "Medicine"); }
+const char *i18n_pet_act_lights_off(void) { return pick("关灯", "Lights Off"); }
+const char *i18n_pet_act_lights_on(void) { return pick("开灯", "Lights On"); }
+const char *i18n_pet_wake_early(void) { return pick("被吵醒了,有点烦", "Woken too soon!"); }
+const char *i18n_pet_sleep_block(void) { return pick("在睡觉呢...", "Shh, sleeping..."); }
 const char *i18n_daily_cut_title(void) { return pick("每日一斩", "Daily Cut"); }
 const char *i18n_vocab_title(void) { return pick("单词斩", "Vocab"); }
 const char *i18n_vocab_empty(void) {
@@ -167,6 +208,10 @@ const char *i18n_files_empty(void) { return pick("空目录", "Empty folder"); }
 const char *i18n_files_hint(void) {
     return pick("UP/DN B打开 A上级", "UP/DN B Open A Up");
 }
+const char *i18n_files_wall_ok(void) { return pick("已设为壁纸", "Wallpaper set"); }
+const char *i18n_files_wall_bad(void) {
+    return pick("不是壁纸\n需160x128 .bin", "Not wallpaper\nNeed 160x128 .bin");
+}
 const char *i18n_settings_title(void) { return pick("设置", "Settings"); }
 const char *i18n_set_display(void) { return pick("显示设置", "Display"); }
 const char *i18n_set_language(void) { return pick("语言选择", "Language"); }
@@ -200,6 +245,7 @@ const char *i18n_dlg_hint(void) {
 }
 const char *i18n_sensors_title(void) { return pick("传感器", "Sensors"); }
 const char *i18n_temp(void) { return pick("温度", "Temp"); }
+const char *i18n_battery(void) { return pick("电量", "Battery"); }
 const char *i18n_humidity(void) { return pick("湿度", "Humidity"); }
 const char *i18n_light(void) { return pick("光照", "Light"); }
 const char *i18n_humidity_na(void) { return pick("无传感器", "N/A"); }

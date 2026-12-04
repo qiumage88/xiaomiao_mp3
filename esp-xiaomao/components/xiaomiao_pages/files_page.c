@@ -1,4 +1,5 @@
 #include "files_page.h"
+#include "home_wallpaper.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +13,9 @@
 #include "sd_required_page.h"
 #include "ui_theme.h"
 #include "xiaomiao_board.h"
+
+#define FILES_WALLPAPER_BYTES \
+    ((uint32_t)HOME_WALLPAPER_W * (uint32_t)HOME_WALLPAPER_H * 2u)
 
 /* Match menu_page list metrics. */
 #define FILES_LIST_ROWS 5
@@ -129,7 +133,6 @@ static void refresh_header_pos(void)
 
 static void refresh_list(void)
 {
-    const ui_theme_t *th = ui_theme_get();
     lv_label_set_text(s_hdr_title, short_path(s_cwd));
     refresh_header_pos();
 
@@ -156,13 +159,15 @@ static void refresh_list(void)
             lv_label_set_text(s_labels[i], line);
             lv_obj_clear_flag(s_rows[i], LV_OBJ_FLAG_HIDDEN);
             if (idx == s_sel) {
-                lv_obj_add_state(s_rows[i], LV_STATE_CHECKED);
-                lv_obj_set_style_bg_color(s_rows[i], ui_color(th->panel_lite), 0);
+
+                ui_list_row_set_selected(s_rows[i], s_labels[i], true);
                 lv_label_set_long_mode(s_labels[i], LV_LABEL_LONG_SCROLL_CIRCULAR);
+
             } else {
-                lv_obj_clear_state(s_rows[i], LV_STATE_CHECKED);
-                lv_obj_set_style_bg_color(s_rows[i], ui_color(th->panel), 0);
+
+                ui_list_row_set_selected(s_rows[i], s_labels[i], false);
                 lv_label_set_long_mode(s_labels[i], LV_LABEL_LONG_DOT);
+
             }
         } else {
             lv_obj_add_flag(s_rows[i], LV_OBJ_FLAG_HIDDEN);
@@ -220,6 +225,18 @@ static bool go_up(void)
     return true;
 }
 
+static void show_status_msg(const char *msg)
+{
+    if (!s_status || !msg) {
+        return;
+    }
+    lv_obj_clear_flag(s_status, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(s_status, msg);
+    for (uint32_t i = 0; i < FILES_LIST_ROWS; i++) {
+        lv_obj_add_flag(s_rows[i], LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
 static void show_file_info(void)
 {
     if (s_sel >= (uint32_t)s_count) {
@@ -231,12 +248,42 @@ static void show_file_info(void)
     char msg[96];
     format_size(e->size, size_buf, sizeof(size_buf));
     snprintf(msg, sizeof(msg), "%s\n%s", e->name, size_buf);
+    show_status_msg(msg);
+}
 
-    lv_obj_clear_flag(s_status, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(s_status, msg);
-    for (uint32_t i = 0; i < FILES_LIST_ROWS; i++) {
-        lv_obj_add_flag(s_rows[i], LV_OBJ_FLAG_HIDDEN);
+static bool name_is_bin(const char *name)
+{
+    size_t n;
+    if (!name || !name[0]) {
+        return false;
     }
+    n = strlen(name);
+    return n >= 4 && (strcmp(name + n - 4, ".bin") == 0 || strcmp(name + n - 4, ".BIN") == 0);
+}
+
+/** B on a wallpaper .bin: set as home wallpaper and preview immediately. */
+static bool try_set_wallpaper(void)
+{
+    char path[SD_FILE_PATH_MAX];
+    const sd_file_entry_t *e;
+
+    if (s_sel >= (uint32_t)s_count) {
+        return false;
+    }
+    e = &s_entries[s_sel];
+    if (e->is_dir || !name_is_bin(e->name)) {
+        return false;
+    }
+
+    sd_file_make_path(path, sizeof(path), s_cwd, e->name);
+    if (e->size != FILES_WALLPAPER_BYTES || !home_wallpaper_set_path(path)) {
+        show_status_msg(i18n_files_wall_bad());
+        return true; /* handled as wallpaper attempt */
+    }
+
+    ui_wallpaper_refresh(s_scr);
+    show_status_msg(i18n_files_wall_ok());
+    return true;
 }
 
 static void open_selected(void)
@@ -248,9 +295,12 @@ static void open_selected(void)
         char path[SD_FILE_PATH_MAX];
         sd_file_make_path(path, sizeof(path), s_cwd, s_entries[s_sel].name);
         enter_dir(path);
-    } else {
-        show_file_info();
+        return;
     }
+    if (try_set_wallpaper()) {
+        return;
+    }
+    show_file_info();
 }
 
 static lv_obj_t *create_screen(void)
@@ -263,6 +313,7 @@ static lv_obj_t *create_screen(void)
     lv_obj_set_style_bg_color(scr, ui_color(th->bg), 0);
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    ui_wallpaper_attach(scr);
 
     s_hdr_title = lv_label_create(scr);
     lv_obj_set_width(s_hdr_title, sw - 48);
@@ -281,12 +332,7 @@ static lv_obj_t *create_screen(void)
         lv_obj_t *row = lv_obj_create(scr);
         lv_obj_set_size(row, sw - 10, FILES_ROW_H - 2);
         lv_obj_set_pos(row, 5, y);
-        lv_obj_set_style_bg_color(row, ui_color(th->panel), 0);
-        lv_obj_set_style_border_color(row, ui_color(th->accent), LV_STATE_CHECKED);
-        lv_obj_set_style_border_width(row, 0, 0);
-        lv_obj_set_style_border_width(row, 2, LV_STATE_CHECKED);
-        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_LEFT, LV_STATE_CHECKED);
-        lv_obj_set_style_radius(row, 3, 0);
+        ui_list_row_init(row);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
 
         lv_obj_t *lbl = lv_label_create(row);

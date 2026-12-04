@@ -3,6 +3,7 @@
  * @brief Vocab settings — level, order, daily quota, career stats.
  */
 #include "vocab_settings_page.h"
+#include "home_wallpaper.h"
 
 #include "app_i18n.h"
 #include "app_prefs.h"
@@ -132,7 +133,6 @@ static void list_refresh(void)
     if (!s_scr) {
         return;
     }
-    const ui_theme_t *th = ui_theme_get();
     char pos[16];
     snprintf(pos, sizeof(pos), "%u/%u", (unsigned)(s_sel + 1), (unsigned)VS_ITEM_COUNT);
     lv_label_set_text(s_hdr_title, i18n_vocab_set_title());
@@ -151,13 +151,15 @@ static void list_refresh(void)
         lv_obj_clear_flag(row, LV_OBJ_FLAG_HIDDEN);
         lv_label_set_text(s_list_labels[r], text);
         if (item == s_sel && s_mode == VS_MODE_LIST) {
-            lv_obj_add_state(row, LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(row, ui_color(th->panel_lite), 0);
+
+            ui_list_row_set_selected(row, s_list_labels[r], true);
             lv_label_set_long_mode(s_list_labels[r], LV_LABEL_LONG_SCROLL_CIRCULAR);
+
         } else {
-            lv_obj_clear_state(row, LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(row, ui_color(th->panel), 0);
+
+            ui_list_row_set_selected(row, s_list_labels[r], false);
             lv_label_set_long_mode(s_list_labels[r], LV_LABEL_LONG_DOT);
+
         }
     }
     if (s_hint) {
@@ -284,6 +286,7 @@ static lv_obj_t *create_screen(void)
     lv_obj_set_style_bg_color(scr, ui_color(th->bg), 0);
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    ui_wallpaper_attach(scr);
 
     s_hdr_title = lv_label_create(scr);
     lv_obj_set_style_text_font(s_hdr_title, s_font, 0);
@@ -298,13 +301,7 @@ static lv_obj_t *create_screen(void)
     for (uint32_t i = 0; i < VS_VISIBLE; i++) {
         s_list_rows[i] = lv_obj_create(scr);
         lv_obj_set_size(s_list_rows[i], sw - 8, VS_ROW_H - 2);
-        lv_obj_set_style_radius(s_list_rows[i], 2, 0);
-        lv_obj_set_style_border_width(s_list_rows[i], 0, 0);
-        lv_obj_set_style_border_side(s_list_rows[i], LV_BORDER_SIDE_LEFT, LV_STATE_CHECKED);
-        lv_obj_set_style_border_width(s_list_rows[i], 2, LV_STATE_CHECKED);
-        lv_obj_set_style_border_color(s_list_rows[i], ui_color(th->accent), LV_STATE_CHECKED);
-        lv_obj_set_style_bg_color(s_list_rows[i], ui_color(th->panel), 0);
-        lv_obj_set_style_bg_opa(s_list_rows[i], LV_OPA_COVER, 0);
+        ui_list_row_init(s_list_rows[i]);
         lv_obj_set_style_pad_left(s_list_rows[i], 4, 0);
         lv_obj_set_style_pad_right(s_list_rows[i], 2, 0);
         lv_obj_clear_flag(s_list_rows[i], LV_OBJ_FLAG_SCROLLABLE);

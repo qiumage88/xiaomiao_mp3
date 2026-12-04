@@ -2,5 +2,5 @@
 # Optional 16MB layout for ebook Chinese TTS (voice_data ~4MB → PSRAM at runtime).
 nvs,      data, nvs,     ,        0x6000,
 phy_init, data, phy,     ,        0x1000,
-factory,  app,  factory, ,        2M,
+factory,  app,  factory, ,        0x3F0000,
 voice_data, data, fat,   ,        4M,

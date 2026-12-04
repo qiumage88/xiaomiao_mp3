@@ -78,3 +78,38 @@ void ui_theme_load(void)
         s_theme_id = UI_THEME_PURPLE_GOLD;
     }
 }
+
+void ui_list_row_init(lv_obj_t *row)
+{
+    if (!row) {
+        return;
+    }
+    lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(row, 0, 0);
+    lv_obj_set_style_border_width(row, 0, LV_STATE_CHECKED);
+    lv_obj_set_style_radius(row, 3, 0);
+    lv_obj_set_style_pad_all(row, 0, 0);
+}
+
+void ui_list_row_set_selected(lv_obj_t *row, lv_obj_t *label, bool selected)
+{
+    if (!row) {
+        return;
+    }
+
+    const ui_theme_t *th = ui_theme_get();
+    if (selected) {
+        lv_obj_add_state(row, LV_STATE_CHECKED);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(row, ui_color(th->accent), 0);
+        if (label) {
+            lv_obj_set_style_text_color(label, ui_color(th->bg), 0);
+        }
+    } else {
+        lv_obj_clear_state(row, LV_STATE_CHECKED);
+        lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+        if (label) {
+            lv_obj_set_style_text_color(label, ui_color(th->text), 0);
+        }
+    }
+}

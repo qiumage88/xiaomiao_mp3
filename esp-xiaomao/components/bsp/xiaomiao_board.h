@@ -36,6 +36,8 @@
 #define XIAOMIAO_POEM_AUDIO_DIR "/sdcard/poem/audio"
 #define XIAOMIAO_MIDI_DIR       "/sdcard/midi"
 #define XIAOMIAO_SOUNDFONT_DIR  "/sdcard/soundfonts"
+#define XIAOMIAO_WALLPAPER_DIR   "/sdcard/wallpaper"
+#define XIAOMIAO_PET_DIR         "/sdcard/pet"
 #define XIAOMIAO_SD_INIT_FREQ_KHZ  400    /* 初始化探测速率 */
 #define XIAOMIAO_SD_RUN_FREQ_KHZ   15000  /* 12MHz caused CRC retries & timeouts on some cards */
 
@@ -55,7 +57,8 @@
 
 /* ---- ADC 传感器 (仅输入) ---- */
 #define XIAOMIAO_PIN_LIGHT      36
-#define XIAOMIAO_PIN_THERMISTOR 39
+#define XIAOMIAO_PIN_BATTERY    39   /* VBAT—二极管—10k—ADC—10k—GND（原 NTC 焊盘） */
+#define XIAOMIAO_PIN_THERMISTOR XIAOMIAO_PIN_BATTERY /* 兼容旧名 */
 
 /* ---- I2C 总线 ---- */
 #define XIAOMIAO_PIN_I2C_SCL    15

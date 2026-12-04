@@ -22,6 +22,8 @@
 #define XIAOMIAO_FEATURE_POEM        1
 /** MIDI player + SF2 soundfonts from SD. */
 #define XIAOMIAO_FEATURE_MIDI        1
+/** Virtual pet raising (time-based care). */
+#define XIAOMIAO_FEATURE_PET         1
 
 #if XIAOMIAO_FEATURE_VOCAB || XIAOMIAO_FEATURE_IDIOM || XIAOMIAO_FEATURE_POEM
 #define XIAOMIAO_FEATURE_DAILY_CUT   1

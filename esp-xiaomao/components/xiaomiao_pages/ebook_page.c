@@ -1,4 +1,5 @@
 #include "ebook_page.h"
+#include "home_wallpaper.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -275,7 +276,6 @@ static void clamp_scroll(uint32_t *sel, uint32_t *top, uint32_t count)
 
 static void refresh_list(void)
 {
-    const ui_theme_t *th = ui_theme_get();
 
     lv_label_set_text(s_hdr_title, i18n_ebook_title());
     refresh_header_pos(s_file_count > 0 ? s_sel + 1 : 0,
@@ -301,12 +301,10 @@ static void refresh_list(void)
             lv_obj_set_style_text_align(s_labels[i], LV_TEXT_ALIGN_LEFT, 0);
             if (idx == s_sel) {
                 lv_label_set_long_mode(s_labels[i], LV_LABEL_LONG_SCROLL_CIRCULAR);
-                lv_obj_add_state(s_rows[i], LV_STATE_CHECKED);
-                lv_obj_set_style_bg_color(s_rows[i], ui_color(th->panel_lite), 0);
+                ui_list_row_set_selected(s_rows[i], s_labels[i], true);
             } else {
                 lv_label_set_long_mode(s_labels[i], LV_LABEL_LONG_DOT);
-                lv_obj_clear_state(s_rows[i], LV_STATE_CHECKED);
-                lv_obj_set_style_bg_color(s_rows[i], ui_color(th->panel), 0);
+                ui_list_row_set_selected(s_rows[i], s_labels[i], false);
             }
             lv_obj_align(s_labels[i], LV_ALIGN_LEFT_MID, 4, 0);
             lv_obj_clear_flag(s_rows[i], LV_OBJ_FLAG_HIDDEN);
@@ -398,7 +396,6 @@ static void setting_label(uint32_t id, char *line, size_t line_len,
 
 static void refresh_settings(void)
 {
-    const ui_theme_t *th = ui_theme_get();
     char line[48];
     uint32_t bm_off = 0;
     bool has_bm = false;
@@ -427,18 +424,23 @@ static void refresh_settings(void)
         lv_obj_clear_flag(s_rows[i], LV_OBJ_FLAG_HIDDEN);
 
         if (idx == s_set_sel) {
-            lv_obj_add_state(s_rows[i], LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(s_rows[i], ui_color(th->panel_lite), 0);
+
+
+            ui_list_row_set_selected(s_rows[i], s_labels[i], true);
+
+
         } else {
-            lv_obj_clear_state(s_rows[i], LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(s_rows[i], ui_color(th->panel), 0);
+
+
+            ui_list_row_set_selected(s_rows[i], s_labels[i], false);
+
+
         }
     }
 }
 
 static void refresh_chapters(void)
 {
-    const ui_theme_t *th = ui_theme_get();
     const char *path = current_book_path();
     char title[TXT_CH_TITLE_MAX];
 
@@ -478,11 +480,17 @@ static void refresh_chapters(void)
         lv_obj_clear_flag(s_rows[i], LV_OBJ_FLAG_HIDDEN);
 
         if (idx == s_ch_sel) {
-            lv_obj_add_state(s_rows[i], LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(s_rows[i], ui_color(th->panel_lite), 0);
+
+
+            ui_list_row_set_selected(s_rows[i], s_labels[i], true);
+
+
         } else {
-            lv_obj_clear_state(s_rows[i], LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(s_rows[i], ui_color(th->panel), 0);
+
+
+            ui_list_row_set_selected(s_rows[i], s_labels[i], false);
+
+
         }
     }
 }
@@ -688,6 +696,7 @@ static lv_obj_t *create_screen(void)
     lv_obj_set_style_bg_color(scr, ui_color(th->bg), 0);
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    ui_wallpaper_attach(scr);
 
     s_hdr_title = lv_label_create(scr);
     lv_obj_set_width(s_hdr_title, sw - 48);
@@ -706,12 +715,7 @@ static lv_obj_t *create_screen(void)
         lv_obj_t *row = lv_obj_create(scr);
         lv_obj_set_size(row, sw - 10, EBOOK_ROW_H - 2);
         lv_obj_set_pos(row, 5, y);
-        lv_obj_set_style_bg_color(row, ui_color(th->panel), 0);
-        lv_obj_set_style_border_color(row, ui_color(th->accent), LV_STATE_CHECKED);
-        lv_obj_set_style_border_width(row, 0, 0);
-        lv_obj_set_style_border_width(row, 2, LV_STATE_CHECKED);
-        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_LEFT, LV_STATE_CHECKED);
-        lv_obj_set_style_radius(row, 3, 0);
+        ui_list_row_init(row);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
 
         lv_obj_t *lbl = lv_label_create(row);

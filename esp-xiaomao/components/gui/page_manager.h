@@ -39,7 +39,8 @@ typedef struct {
 #define PAGE_POEM         16
 #define PAGE_DAILY_CUT    17
 #define PAGE_MIDI         18
-#define PAGE_MAX_ID       19
+#define PAGE_PET          19
+#define PAGE_MAX_ID       20
 
 #define PAGE_HISTORY_MAX_DEPTH 8
 

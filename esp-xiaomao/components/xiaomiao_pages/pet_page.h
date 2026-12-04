@@ -1,0 +1,9 @@
+#pragma once
+
+#include "page_manager.h"
+#include <stdint.h>
+
+extern const page_interface_t page_pet_interface;
+
+void pet_page_build(void);
+void pet_page_on_key(uint32_t key);

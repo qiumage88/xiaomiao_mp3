@@ -1,4 +1,5 @@
 #include "midi_page.h"
+#include "home_wallpaper.h"
 
 #include "xiaomiao_features.h"
 
@@ -471,7 +472,6 @@ static void refresh_header(void)
 
 static void refresh_hub_list(void)
 {
-    const ui_theme_t *th = ui_theme_get();
     const char *items[2] = { i18n_midi_hub_songs(), i18n_midi_hub_practice() };
 
     show_list_ui();
@@ -492,11 +492,13 @@ static void refresh_hub_list(void)
         lv_obj_set_width(s_labels[r], LV_HOR_RES - 24);
         lv_obj_clear_flag(s_rows[r], LV_OBJ_FLAG_HIDDEN);
         if (r == s_sel) {
-            lv_obj_add_state(s_rows[r], LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(s_rows[r], ui_color(th->panel_lite), 0);
+
+            ui_list_row_set_selected(s_rows[r], s_labels[r], true);
+
         } else {
-            lv_obj_clear_state(s_rows[r], LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(s_rows[r], ui_color(th->panel), 0);
+
+            ui_list_row_set_selected(s_rows[r], s_labels[r], false);
+
         }
         lv_label_set_long_mode(s_labels[r], LV_LABEL_LONG_DOT);
     }
@@ -504,7 +506,6 @@ static void refresh_hub_list(void)
 
 static void refresh_list(void)
 {
-    const ui_theme_t *th = ui_theme_get();
 
     if (s_mode == MIDI_MODE_HUB) {
         refresh_hub_list();
@@ -572,13 +573,19 @@ static void refresh_list(void)
         lv_obj_clear_flag(s_rows[r], LV_OBJ_FLAG_HIDDEN);
 
         if (idx == s_sel) {
-            lv_obj_add_state(s_rows[r], LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(s_rows[r], ui_color(th->panel_lite), 0);
+
+
+            ui_list_row_set_selected(s_rows[r], s_labels[r], true);
             lv_label_set_long_mode(s_labels[r], LV_LABEL_LONG_SCROLL_CIRCULAR);
+
+
         } else {
-            lv_obj_clear_state(s_rows[r], LV_STATE_CHECKED);
-            lv_obj_set_style_bg_color(s_rows[r], ui_color(th->panel), 0);
+
+
+            ui_list_row_set_selected(s_rows[r], s_labels[r], false);
             lv_label_set_long_mode(s_labels[r], LV_LABEL_LONG_DOT);
+
+
         }
     }
 }
@@ -1208,12 +1215,7 @@ static void create_list_ui(lv_obj_t *parent)
         lv_obj_t *row = lv_obj_create(s_list_root);
         lv_obj_set_size(row, sw - 10, MIDI_ROW_H - 2);
         lv_obj_set_pos(row, 5, y);
-        lv_obj_set_style_bg_color(row, ui_color(th->panel), 0);
-        lv_obj_set_style_border_color(row, ui_color(th->accent), LV_STATE_CHECKED);
-        lv_obj_set_style_border_width(row, 0, 0);
-        lv_obj_set_style_border_width(row, 2, LV_STATE_CHECKED);
-        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_LEFT, LV_STATE_CHECKED);
-        lv_obj_set_style_radius(row, 3, 0);
+        ui_list_row_init(row);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
 
         lv_obj_t *lbl = lv_label_create(row);
@@ -1463,6 +1465,7 @@ static lv_obj_t *create_screen(void)
     lv_obj_set_style_bg_color(scr, ui_color(th->bg), 0);
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    ui_wallpaper_attach(scr);
 
     create_list_ui(scr);
     create_player_ui(scr);

@@ -20,6 +20,7 @@ static app_vocab_order_t s_vocab_order = APP_VOCAB_ORDER_SHUFFLE;
 static app_vocab_accent_t s_vocab_accent = APP_VOCAB_ACCENT_US;
 static uint8_t s_vocab_daily_tier = 1; /* default 20 words */
 static char s_midi_sf2[APP_MIDI_SF2_NAME_MAX];
+static char s_wallpaper[APP_WALLPAPER_PATH_MAX];
 
 static const uint16_t s_vocab_daily_tiers[APP_VOCAB_DAILY_TIER_COUNT] = {
     10, 20, 50, 75, 100,
@@ -206,6 +207,13 @@ void app_prefs_load(void)
             s_midi_sf2[0] = '\0';
         }
         s_midi_sf2[APP_MIDI_SF2_NAME_MAX - 1] = '\0';
+    }
+    {
+        size_t len = sizeof(s_wallpaper);
+        if (nvs_get_str(h, "wall_path", s_wallpaper, &len) != ESP_OK) {
+            s_wallpaper[0] = '\0';
+        }
+        s_wallpaper[APP_WALLPAPER_PATH_MAX - 1] = '\0';
     }
     nvs_close(h);
 }
@@ -628,6 +636,37 @@ void app_prefs_poem_set_progress(const app_poem_progress_t *in)
     nvs_close(h);
 }
 
+void app_prefs_pet_get(app_pet_state_t *out)
+{
+    if (!out) {
+        return;
+    }
+    memset(out, 0, sizeof(*out));
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    size_t len = sizeof(*out);
+    if (nvs_get_blob(h, "pet_st", out, &len) != ESP_OK || out->magic != APP_PET_MAGIC) {
+        memset(out, 0, sizeof(*out));
+    }
+    nvs_close(h);
+}
+
+void app_prefs_pet_set(const app_pet_state_t *in)
+{
+    if (!in) {
+        return;
+    }
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_blob(h, "pet_st", in, sizeof(*in));
+    nvs_commit(h);
+    nvs_close(h);
+}
+
 void app_prefs_midi_get_sf2(char *out, size_t out_len)
 {
     if (!out || out_len == 0) {
@@ -650,6 +689,32 @@ void app_prefs_midi_set_sf2(const char *name)
         return;
     }
     nvs_set_str(h, "midi_sf2", s_midi_sf2);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+void app_prefs_wallpaper_get(char *out, size_t out_len)
+{
+    if (!out || out_len == 0) {
+        return;
+    }
+    strncpy(out, s_wallpaper, out_len - 1);
+    out[out_len - 1] = '\0';
+}
+
+void app_prefs_wallpaper_set(const char *path)
+{
+    if (!path) {
+        path = "";
+    }
+    strncpy(s_wallpaper, path, APP_WALLPAPER_PATH_MAX - 1);
+    s_wallpaper[APP_WALLPAPER_PATH_MAX - 1] = '\0';
+
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_str(h, "wall_path", s_wallpaper);
     nvs_commit(h);
     nvs_close(h);
 }

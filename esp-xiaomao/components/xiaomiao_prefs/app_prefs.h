@@ -170,7 +170,54 @@ void app_prefs_idiom_set_progress(const app_idiom_progress_t *in);
 void app_prefs_poem_get_progress(app_poem_progress_t *out);
 void app_prefs_poem_set_progress(const app_poem_progress_t *in);
 
+/** Virtual pet — timestamps drive hunger/mood/growth over real time. */
+#define APP_PET_MAGIC 0x50455433u /* PET3 */
+
+#define APP_PET_FLAG_SICK        (1u << 0)
+#define APP_PET_FLAG_LIGHTS_OFF  (1u << 1)
+#define APP_PET_FLAG_ATTENTION   (1u << 2)
+
+typedef enum {
+    APP_PET_STAGE_EGG = 0,
+    APP_PET_STAGE_BABY,
+    APP_PET_STAGE_CHILD,
+    APP_PET_STAGE_TEEN,
+    APP_PET_STAGE_ADULT,
+} app_pet_stage_t;
+
+typedef struct {
+    uint32_t magic;
+    uint32_t birth_epoch;
+    uint32_t last_feed_epoch;
+    uint32_t last_play_epoch;
+    uint32_t last_clean_epoch;
+    uint32_t last_fit_epoch;
+    uint32_t last_travel_epoch;
+    uint32_t total_feed;
+    uint32_t total_play;
+    uint32_t total_clean;
+    uint32_t total_fit;
+    uint32_t total_travel;
+    /* PET3 care loop */
+    uint32_t flags;
+    uint32_t last_medicine_epoch;
+    uint32_t last_sleep_epoch;
+    uint32_t attention_since_epoch;
+    uint32_t sleep_start_epoch;
+} app_pet_state_t;
+
+void app_prefs_pet_get(app_pet_state_t *out);
+void app_prefs_pet_set(const app_pet_state_t *in);
+
 /** Selected SoundFont basename under /sdcard/soundfonts (e.g. "GeneralUser.sf2"). Empty = first .sf2. */
 #define APP_MIDI_SF2_NAME_MAX 64
 void app_prefs_midi_get_sf2(char *out, size_t out_len);
 void app_prefs_midi_set_sf2(const char *name);
+
+/**
+ * Home wallpaper path under SD (e.g. "/sdcard/wallpaper/cat.bin").
+ * Empty string = use built-in default.
+ */
+#define APP_WALLPAPER_PATH_MAX 96
+void app_prefs_wallpaper_get(char *out, size_t out_len);
+void app_prefs_wallpaper_set(const char *path);

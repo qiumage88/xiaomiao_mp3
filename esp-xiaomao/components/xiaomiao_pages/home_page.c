@@ -1,9 +1,11 @@
 #include "home_page.h"
 
+#include "adc_sensors.h"
 #include "app_i18n.h"
 #include "app_prefs.h"
 #include "audio_sink.h"
 #include "board_time.h"
+#include "home_wallpaper.h"
 #include "key_lock.h"
 #include "lvgl.h"
 #include "page_manager.h"
@@ -156,6 +158,16 @@ static void refresh_status_bar_volume(void)
     status_bar_set_volume_level(audio_sink_get_volume_level());
 }
 
+static void refresh_status_bar_battery(void)
+{
+    adc_sensor_reading_t r = adc_sensors_read();
+    if (!r.valid) {
+        status_bar_set_battery_percent(-1);
+        return;
+    }
+    status_bar_set_battery_percent(r.bat_pct);
+}
+
 static void refresh_status_bar_lock(void)
 {
     if (key_lock_get_timeout_sec() == 0) {
@@ -235,6 +247,7 @@ static void refresh_clock(void)
 static void refresh_status_all(void)
 {
     refresh_status_bar_volume();
+    refresh_status_bar_battery();
     refresh_status_bar_lock();
 #if XIAOMIAO_FEATURE_BT_AUDIO
     refresh_status_bar_bluetooth();
@@ -249,6 +262,7 @@ static void timer_cb(lv_timer_t *t)
     (void)t;
     refresh_clock();
     refresh_status_bar_lock();
+    refresh_status_bar_battery();
 }
 
 static lv_obj_t *create_screen(void)
@@ -261,6 +275,7 @@ static lv_obj_t *create_screen(void)
     lv_obj_set_style_bg_color(scr, ui_color(th->bg), 0);
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    ui_wallpaper_attach(scr);
 
     status_bar_create(scr, s_font);
     status_bar_apply_theme();
@@ -284,13 +299,13 @@ static lv_obj_t *create_screen(void)
     s_date = lv_label_create(scr);
     lv_label_set_text(s_date, "----/--/--");
     lv_obj_set_style_text_font(s_date, s_font, 0);
-    lv_obj_set_style_text_color(s_date, ui_color(th->text_dim), 0);
+    lv_obj_set_style_text_color(s_date, ui_color(th->text), 0);
     lv_obj_align(s_date, LV_ALIGN_CENTER, 0, 22);
 
     s_hint = lv_label_create(scr);
     lv_label_set_text(s_hint, i18n_menu_hint());
     lv_obj_set_style_text_font(s_hint, s_font, 0);
-    lv_obj_set_style_text_color(s_hint, ui_color(th->text_dim), 0);
+    lv_obj_set_style_text_color(s_hint, ui_color(th->text), 0);
     lv_obj_align(s_hint, LV_ALIGN_BOTTOM_MID, 0, -6);
 
     lv_obj_t *bot = lv_obj_create(scr);
@@ -321,8 +336,18 @@ static void home_page_enter(void)
     const ui_theme_t *th = ui_theme_get();
     lv_scr_load(s_scr);
     lv_obj_set_style_bg_color(s_scr, ui_color(th->bg), 0);
+    if (s_title) {
+        lv_obj_set_style_text_color(s_title, ui_color(th->accent), 0);
+    }
+    if (s_date) {
+        lv_obj_set_style_text_color(s_date, ui_color(th->text), 0);
+    }
+    if (s_hint) {
+        lv_obj_set_style_text_color(s_hint, ui_color(th->text), 0);
+    }
     lv_label_set_text(s_title, i18n_home_title());
     lv_label_set_text(s_hint, i18n_menu_hint());
+    home_wallpaper_reload();
     status_bar_apply_theme();
     refresh_clock();
     refresh_status_all();

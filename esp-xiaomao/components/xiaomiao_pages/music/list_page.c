@@ -1,4 +1,5 @@
 #include "list_page.h"
+#include "home_wallpaper.h"
 
 #include "apps_music.h"
 #include "lvgl.h"
@@ -68,11 +69,7 @@ static uint16_t selected_abs(void)
 
 static void apply_row_theme(lv_obj_t *row)
 {
-    const ui_theme_t *th = ui_theme_get();
-
-    lv_obj_set_style_bg_color(row, ui_color(th->panel), 0);
-    lv_obj_set_style_bg_color(row, ui_color(th->panel_lite), LV_STATE_CHECKED);
-    lv_obj_set_style_border_color(row, ui_color(th->accent), LV_STATE_CHECKED);
+    ui_list_row_init(row);
 }
 
 static void apply_theme(void)
@@ -105,15 +102,16 @@ static void apply_theme(void)
     for (uint32_t r = 0; r < LIST_VISIBLE_ROWS; r++) {
         if (s_list_rows[r]) {
             apply_row_theme(s_list_rows[r]);
-        }
-        if (s_list_num_labels[r]) {
-            lv_obj_set_style_text_color(s_list_num_labels[r], ui_color(th->accent), 0);
-        }
-        if (s_list_title_labels[r]) {
-            lv_obj_set_style_text_color(s_list_title_labels[r], ui_color(th->text), 0);
-        }
-        if (s_list_fmt_labels[r]) {
-            lv_obj_set_style_text_color(s_list_fmt_labels[r], ui_color(th->text_dim), 0);
+            bool sel = (r == s_sel_row);
+            ui_list_row_set_selected(s_list_rows[r], s_list_title_labels[r], sel);
+            if (s_list_num_labels[r]) {
+                lv_obj_set_style_text_color(s_list_num_labels[r],
+                                            ui_color(sel ? th->bg : th->accent), 0);
+            }
+            if (s_list_fmt_labels[r]) {
+                lv_obj_set_style_text_color(s_list_fmt_labels[r],
+                                            ui_color(sel ? th->bg : th->text_dim), 0);
+            }
         }
     }
 }
@@ -129,6 +127,7 @@ static lv_obj_t *create_screen(void)
     lv_obj_set_style_bg_color(scr, ui_color(th->bg), 0);
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    ui_wallpaper_attach(scr);
 
     s_ls_top_bar = lv_obj_create(scr);
     lv_obj_set_size(s_ls_top_bar, sw, UI_TOP_ACC_H);
@@ -159,12 +158,6 @@ static lv_obj_t *create_screen(void)
         lv_obj_set_size(row, sw - 8, LIST_ROW_H);
         lv_obj_set_pos(row, 4, y);
         apply_row_theme(row);
-        lv_obj_set_style_bg_opa(row, LV_OPA_60, 0);
-        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_CHECKED);
-        lv_obj_set_style_border_width(row, 0, 0);
-        lv_obj_set_style_border_width(row, 2, LV_STATE_CHECKED);
-        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_LEFT, LV_STATE_CHECKED);
-        lv_obj_set_style_radius(row, 2, 0);
         lv_obj_set_style_pad_all(row, 1, 0);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
 
@@ -234,6 +227,7 @@ void list_page_build(const lv_font_t *font)
 /** Show contents of the active page buffer (no SD I/O). */
 static void list_page_paint(void)
 {
+    const ui_theme_t *th = ui_theme_get();
     uint32_t total = apps_music_track_count();
     uint8_t slot = s_page_active;
     uint16_t n = s_page_len[slot];
@@ -275,10 +269,14 @@ static void list_page_paint(void)
         /* Width before long_mode — SCROLL_CIRCULAR needs a stable clip box. */
         lv_obj_set_width(s_list_title_labels[r], title_w);
         if (r == s_sel_row) {
-            lv_obj_add_state(row, LV_STATE_CHECKED);
+            ui_list_row_set_selected(row, s_list_title_labels[r], true);
+            lv_obj_set_style_text_color(s_list_num_labels[r], ui_color(th->bg), 0);
+            lv_obj_set_style_text_color(s_list_fmt_labels[r], ui_color(th->bg), 0);
             lv_label_set_long_mode(s_list_title_labels[r], LV_LABEL_LONG_SCROLL_CIRCULAR);
         } else {
-            lv_obj_clear_state(row, LV_STATE_CHECKED);
+            ui_list_row_set_selected(row, s_list_title_labels[r], false);
+            lv_obj_set_style_text_color(s_list_num_labels[r], ui_color(th->accent), 0);
+            lv_obj_set_style_text_color(s_list_fmt_labels[r], ui_color(th->text_dim), 0);
             lv_label_set_long_mode(s_list_title_labels[r], LV_LABEL_LONG_DOT);
         }
 
@@ -457,7 +455,7 @@ void list_page_on_key(uint32_t key)
         break;
     case LV_KEY_ENTER:
         /* B: play highlighted track and return to player. */
-        if (s_page_len[s_page_active] > 0) {
+        if (s_page_len[s_page_active] > 0 && s_sel_row < s_page_len[s_page_active]) {
             apps_music_play_track(selected_abs());
         }
         page_back();

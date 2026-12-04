@@ -8,6 +8,7 @@
 #include "app_prefs.h"
 #include "audio_sink.h"
 #include "backlight.h"
+#include "board_sleep.h"
 #include "board_spi.h"
 #include "board_time.h"
 #include "cpu_power.h"
@@ -24,6 +25,12 @@
 #include "lv_port_fs.h"
 #include "lv_port_indev.h"
 #include "apps_music.h"
+#if XIAOMIAO_FEATURE_MIDI
+#include "midi.h"
+#endif
+#if XIAOMIAO_FEATURE_BT_AUDIO
+#include "bt_a2dp.h"
+#endif
 #if XIAOMIAO_FEATURE_MUSIC_UI
 #include "list_page.h"
 #include "player_page.h"
@@ -66,6 +73,36 @@ static void heap_timer_cb(void *arg)
 void app_ui_init(void)
 {
     pages_register_all();
+}
+
+/** True while audio/BT should keep the CPU awake (no light sleep). */
+static bool system_busy_for_sleep(void)
+{
+#if XIAOMIAO_FEATURE_MUSIC
+    if (apps_music_is_playing()) {
+        return true;
+    }
+#endif
+#if XIAOMIAO_FEATURE_MIDI
+    if (midi_is_practicing()) {
+        return true;
+    }
+    if (midi_is_playing() && !midi_is_paused()) {
+        return true;
+    }
+#endif
+#if XIAOMIAO_FEATURE_TTS
+    if (xiaomiao_tts_is_playing()) {
+        return true;
+    }
+#endif
+#if XIAOMIAO_FEATURE_BT_AUDIO
+    /* Classic BT stays radio-active; skip sleep while linked. */
+    if (bt_a2dp_is_connected()) {
+        return true;
+    }
+#endif
+    return false;
 }
 
 static void lvgl_task(void *arg)
@@ -123,7 +160,10 @@ static void lvgl_task(void *arg)
         disp_idle_tick();
         _lock_release(&s_lvgl_lock);
 
-        if (disp_idle_is_blanked()) {
+        const bool blanked = disp_idle_is_blanked();
+        board_sleep_tick(blanked, system_busy_for_sleep());
+
+        if (blanked) {
             delay_ms = 200;
         } else {
             if (delay_ms > 500) {
@@ -210,6 +250,7 @@ void xiaomiao_launcher_start(void)
     disp_idle_set_timeout_ms((uint32_t)app_prefs_get_idle_sec() * 1000u);
     key_lock_set_timeout_sec(app_prefs_get_key_lock_sec());
     cpu_power_init();
+    board_sleep_init();
 
     const esp_timer_create_args_t tick_args = {
         .callback = lvgl_tick_cb,
