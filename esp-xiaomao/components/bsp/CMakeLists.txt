@@ -7,6 +7,8 @@ idf_component_register(
         "sd_card.c"
         "i2s_pcm5102.c"
         "board_time.c"
+        "board_i2c.c"
+        "pcf8563.c"
         "adc_sensors.c"
         "disp_idle.c"
         "board_sleep.c"

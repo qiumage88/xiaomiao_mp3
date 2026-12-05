@@ -1,5 +1,7 @@
 #include "pet_page.h"
+#include "pet_fx.h"
 #include "pet_icons.h"
+#include "pet_scenes.h"
 #include "pet_sprites.h"
 #include "pet_act_anims.h"
 
@@ -13,22 +15,47 @@
 #include "ui_theme.h"
 
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 
-#define PET_HUNGER_FULL_SEC   (8 * 3600)
-#define PET_MOOD_FULL_SEC     (6 * 3600)
-#define PET_CLEAN_FULL_SEC    (12 * 3600)
-#define PET_FIT_FULL_SEC      (10 * 3600)
-#define PET_TRAVEL_FULL_SEC   (18 * 3600)
-#define PET_STAGE_CHILD_SEC   (24 * 3600)
-#define PET_STAGE_TEEN_SEC    (3 * 24 * 3600)
-#define PET_STAGE_ADULT_SEC   (7 * 24 * 3600)
+#define PET_HUNGER_FULL_SEC    (8 * 3600)
+#define PET_ENERGY_FULL_SEC    (6 * 3600)
+#define PET_STAMINA_FULL_SEC   (10 * 3600)
+#define PET_CLEAN_FULL_SEC     (12 * 3600)
+#define PET_TRAVEL_FULL_SEC    (18 * 3600)
+#define PET_MOOD_FULL_SEC      PET_ENERGY_FULL_SEC /* legacy alias */
+#define PET_FIT_FULL_SEC       PET_STAMINA_FULL_SEC
+#define PET_STAGE_CHILD_SEC    (24 * 3600)
+#define PET_STAGE_TEEN_SEC     (3 * 24 * 3600)
+#define PET_STAGE_ADULT_SEC    (7 * 24 * 3600)
 
 /* Tamagotchi-style care loop (real-time seconds). */
 #define PET_ATTENTION_THRESH       25
 #define PET_ATTENTION_TO_SICK_SEC  (30 * 60)
 #define PET_SLEEP_MIN_SEC          (15 * 60)
-#define PET_WAKE_MOOD_PENALTY_PCT  30
+#define PET_WAKE_ENERGY_PENALTY_PCT 30
+#define PET_STAMINA_FOOD_CAP       70
+#define PET_HUNGER_OK_REST         40
+#define PET_DUTY_TICK_SEC          600
+#define PET_WORK_PAY_MIN           4
+#define PET_WORK_PAY_MAX           12
+#define PET_JOB_PAY                18
+#define PET_JOB_COST_ENERGY        25
+#define PET_JOB_COST_STAMINA       30
+
+/* Local-time schedule (minutes from midnight). */
+#define PET_SLEEP_START_MIN        (22 * 60)
+#define PET_SLEEP_END_MIN          (7 * 60)
+#define PET_SCHOOL_START_MIN       (8 * 60)
+#define PET_SCHOOL_END_MIN         (16 * 60)
+#define PET_WORK_START_MIN         (9 * 60)
+#define PET_WORK_END_MIN           (17 * 60)
+#define PET_MEAL_BF_LO             (7 * 60)
+#define PET_MEAL_BF_HI             (9 * 60)
+#define PET_MEAL_LU_LO             (11 * 60 + 30)
+#define PET_MEAL_LU_HI             (13 * 60 + 30)
+#define PET_MEAL_DI_LO             (17 * 60 + 30)
+#define PET_MEAL_DI_HI             (19 * 60 + 30)
 
 #define PET_CANVAS_W          64
 #define PET_CANVAS_H          64
@@ -39,6 +66,10 @@
 #define PET_HUD_H             22
 #define PET_ICON_SIZE         20
 #define PET_ICON_GAP          3
+#define PET_BUFF_STRIP_Y      24
+#define PET_BUFF_STRIP_W      54
+#define PET_BUFF_STRIP_H      18
+#define PET_BUFF_SLOTS        3
 #define PET_CANVAS_Y          30
 #define PET_META_Y            96
 #define PET_ACT_Y             110
@@ -47,10 +78,12 @@
 #define PET_TEXT_DARK         0x222222
 #define PET_TEXT_MUTED        0x666666
 #define PET_COL_HUNGER        0xFF8A4C
-#define PET_COL_MOOD          0xFF6B9D
-#define PET_COL_CLEAN         0x4FC3F7
+#define PET_COL_ENERGY        0xFF6B9D
+#define PET_COL_STAMINA       0x7E57C2
 #define PET_COL_HEALTH        0x66BB6A
-#define PET_COL_FIT           0x7E57C2
+#define PET_COL_CLEAN         0x4FC3F7
+#define PET_COL_MOOD          PET_COL_ENERGY
+#define PET_COL_FIT           PET_COL_STAMINA
 #define PET_COL_TRAVEL        0x42A5F5
 
 typedef struct {
@@ -59,37 +92,43 @@ typedef struct {
     const char *name_en;
     const char *toast_zh;
     const char *toast_en;
-    uint8_t bump_feed;
-    uint8_t bump_mood;
+    uint8_t bump_feed;     /* satiety; stamina +cap */
+    uint8_t bump_energy;   /* recreation */
     uint8_t bump_clean;
-    uint8_t bump_fit;
+    uint8_t bump_stamina;  /* rest (full) */
     uint8_t bump_travel;
-    uint8_t ok_when_sick;   /* feed/clean/medicine/lights */
-    uint8_t ok_when_sleep;  /* only lights */
+    uint8_t cost_stamina;  /* exercise drains stamina */
+    uint8_t ok_when_sick;
+    uint8_t ok_when_sleep;
+    uint8_t ok_on_duty;    /* allowed while school/work */
     uint8_t is_medicine;
     uint8_t is_lights;
-    pet_sprite_id_t spr; /* fallback pose if flash anim index missing */
+    uint8_t is_job;        /* part-time earn */
+    pet_sprite_id_t spr;
 } pet_act_def_t;
 
-/* One row = one unique on-screen FX; frames from embedded pet_act_anims. */
+/* Indices match pet_act_anims[]; shop slot doubles as part-time job. */
 static const pet_act_def_t s_act_defs[] = {
-    { "feed",     "喂食", "Feed",   "吃饱啦!",     "Yummy!",      1, 0, 0, 0, 0, 1, 0, 0, 0, PET_SPR_FEED },
-    { "play",     "玩耍", "Play",   "真开心!",     "Fun!",        0, 1, 0, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
-    { "clean",    "清洁", "Clean",  "好干净!",     "Fresh!",      0, 0, 1, 0, 0, 1, 0, 0, 0, PET_SPR_CLEAN },
-    { "medicine", "吃药", "Meds",   "药吃完了!",   "All better!", 0, 1, 0, 0, 0, 1, 0, 1, 0, PET_SPR_CLEAN },
-    { "lights",   "关灯", "Lights", "关灯睡觉~",   "Lights out!", 0, 0, 0, 0, 0, 1, 1, 0, 1, PET_SPR_IDLE },
-    { "nap",      "午睡", "Nap",    "呼呼大睡~",   "Zzz...",      0, 1, 0, 1, 0, 0, 0, 0, 0, PET_SPR_IDLE },
-    { "fish",     "钓鱼", "Fish",   "钓到小鱼!",   "Caught one!", 1, 1, 0, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
-    { "read",     "读书", "Read",   "涨知识啦",    "Learned!",    0, 1, 0, 0, 0, 0, 0, 0, 0, PET_SPR_IDLE },
-    { "bath",     "泡澡", "Bath",   "泡得暖暖的",  "So cozy!",    0, 1, 1, 0, 0, 1, 0, 0, 0, PET_SPR_CLEAN },
-    { "shop",     "逛街", "Shop",   "买到小礼物",  "Souvenir!",   0, 1, 0, 0, 1, 0, 0, 0, 0, PET_SPR_PLAY },
-    { "picnic",   "野餐", "Picnic", "野餐真美味",  "Picnic yum!", 1, 1, 0, 0, 0, 0, 0, 0, 0, PET_SPR_FEED },
-    { "sing",     "唱歌", "Sing",   "喵呜~",       "La la la!",   0, 1, 0, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
-    { "stretch",  "伸展", "Stretch","筋骨活络!",   "Limber!",     0, 1, 0, 1, 0, 0, 0, 0, 0, PET_SPR_PLAY },
-    { "fit",      "健身", "Fit",    "练够啦!",     "Pumped!",     0, 1, 0, 1, 0, 0, 0, 0, 0, PET_SPR_PLAY },
-    { "travel",   "旅行", "Trip",   "旅途愉快!",   "Bon voyage!", 0, 1, 0, 0, 1, 0, 0, 0, 0, PET_SPR_PLAY },
+    /* id, zh, en, toast_zh, toast_en, feed, energy, clean, stamina, travel, cost_sta, sick, sleep, duty, med, lights, job, spr */
+    { "feed",     "喂食", "Feed",   "吃饱啦!",     "Yummy!",      1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, PET_SPR_FEED },
+    { "play",     "玩耍", "Play",   "精神多了!",   "Energized!",  0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
+    { "clean",    "清洁", "Clean",  "好干净!",     "Fresh!",      0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, PET_SPR_CLEAN },
+    { "medicine", "吃药", "Meds",   "药吃完了!",   "All better!", 0, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, PET_SPR_CLEAN },
+    { "lights",   "关灯", "Lights", "关灯睡觉~",   "Lights out!", 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, PET_SPR_IDLE },
+    { "nap",      "午睡", "Nap",    "体力回来了",  "Rested!",     0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, PET_SPR_IDLE },
+    { "fish",     "钓鱼", "Fish",   "钓到小鱼!",   "Caught one!", 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
+    { "read",     "读书", "Read",   "放松一下",    "Relaxed!",    0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, PET_SPR_IDLE },
+    { "bath",     "泡澡", "Bath",   "泡得暖暖的",  "So cozy!",    0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, PET_SPR_CLEAN },
+    { "shop",     "兼职", "Job",    "赚到金币啦!", "Earned!",     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, PET_SPR_PLAY },
+    { "picnic",   "野餐", "Picnic", "野餐真美味",  "Picnic yum!", 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, PET_SPR_FEED },
+    { "sing",     "唱歌", "Sing",   "心情不错",    "La la la!",   0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
+    { "stretch",  "伸展", "Stretch","精神一振!",   "Limber!",     0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
+    { "fit",      "健身", "Fit",    "出了身汗!",   "Pumped!",     0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
+    { "travel",   "旅行", "Trip",   "旅途愉快!",   "Bon voyage!", 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
 };
-#define PET_ACT_COUNT  ((int)(sizeof(s_act_defs) / sizeof(s_act_defs[0])))
+#define PET_ACT_COUNT       ((int)(sizeof(s_act_defs) / sizeof(s_act_defs[0])))
+#define PET_ACT_DETAIL_IDX  PET_ACT_COUNT
+#define PET_ACT_UI_COUNT    (PET_ACT_COUNT + 1)
 
 static const char *const s_trip_zh[] = {
     "去了海边捡贝壳",
@@ -154,8 +193,8 @@ typedef enum {
 
 typedef enum {
     PET_STAT_HUNGER = 0,
-    PET_STAT_MOOD,
-    PET_STAT_CLEAN,
+    PET_STAT_ENERGY,
+    PET_STAT_STAMINA,
     PET_STAT_HEALTH,
     PET_STAT_COUNT,
 } pet_stat_id_t;
@@ -168,6 +207,7 @@ typedef struct {
 
 static lv_obj_t *s_scr;
 static lv_obj_t *s_canvas;
+static lv_obj_t *s_buff_canvas;
 static lv_obj_t *s_meta;
 static lv_obj_t *s_acts;
 static lv_obj_t *s_toast;
@@ -175,14 +215,19 @@ static pet_stat_hud_t s_hud[PET_STAT_COUNT];
 static const lv_font_t *s_font;
 
 static lv_color_t s_cbuf[PET_CANVAS_W * PET_CANVAS_H];
+static lv_color_t s_buff_cbuf[PET_BUFF_STRIP_W * PET_BUFF_STRIP_H];
 static lv_draw_rect_dsc_t s_rect;
 static lv_draw_line_dsc_t s_line;
 
 static app_pet_state_t s_pet;
-static int s_act; /* index into s_act_defs */
+static int s_act; /* index into UI acts (includes detail) */
 static pet_vis_t s_vis;
 static app_pet_stage_t s_stage;
 static int s_pct[PET_STAT_COUNT];
+static int s_clean_pct;
+static int s_travel_pct;
+static bool s_detail_mode;
+static lv_obj_t *s_detail;
 
 static uint16_t s_anim_tick;
 static int16_t s_action_left; /* anim ticks of one-shot action; <0 = idle */
@@ -265,6 +310,93 @@ static int decay_pct(uint32_t now, uint32_t last, uint32_t full_sec)
     return (int)(100u - (elapsed * 100u) / full_sec);
 }
 
+static void set_pct_epoch(uint32_t *last, uint32_t now, uint32_t full_sec, int pct)
+{
+    if (!last || full_sec == 0) {
+        return;
+    }
+    if (pct >= 100) {
+        *last = now;
+        return;
+    }
+    if (pct <= 0) {
+        *last = (now > full_sec) ? (now - full_sec) : 1;
+        return;
+    }
+    uint32_t back = (uint32_t)((100 - pct) * (uint64_t)full_sec / 100u);
+    *last = (now > back) ? (now - back) : 1;
+}
+
+static void add_pct_epoch(uint32_t *last, uint32_t now, uint32_t full_sec, int add, int cap)
+{
+    int cur = decay_pct(now, *last, full_sec);
+    int next = cur + add;
+    if (next > cap) {
+        next = cap;
+    }
+    if (next < 0) {
+        next = 0;
+    }
+    set_pct_epoch(last, now, full_sec, next);
+}
+
+static void drain_pct_epoch(uint32_t *last, uint32_t now, uint32_t full_sec, int lose)
+{
+    add_pct_epoch(last, now, full_sec, -lose, 100);
+}
+
+static bool pet_at_school(void)
+{
+    return pet_flag(APP_PET_FLAG_AT_SCHOOL);
+}
+
+static bool pet_at_work(void)
+{
+    return pet_flag(APP_PET_FLAG_AT_WORK);
+}
+
+static bool pet_on_duty(void)
+{
+    return pet_at_school() || pet_at_work();
+}
+
+static bool local_hm(int *out_hm, int *out_wday, uint8_t *out_day_key)
+{
+    struct tm tm_now;
+    if (!board_time_get_local(&tm_now)) {
+        return false;
+    }
+    if (out_hm) {
+        *out_hm = tm_now.tm_hour * 60 + tm_now.tm_min;
+    }
+    if (out_wday) {
+        *out_wday = tm_now.tm_wday;
+    }
+    if (out_day_key) {
+        *out_day_key = (uint8_t)(((tm_now.tm_mon & 0x0F) << 4) | (tm_now.tm_mday & 0x0F));
+    }
+    return true;
+}
+
+static uint8_t meal_bit_for_hm(int hm)
+{
+    if (hm >= PET_MEAL_BF_LO && hm < PET_MEAL_BF_HI) {
+        return APP_PET_MEAL_BREAKFAST;
+    }
+    if (hm >= PET_MEAL_LU_LO && hm < PET_MEAL_LU_HI) {
+        return APP_PET_MEAL_LUNCH;
+    }
+    if (hm >= PET_MEAL_DI_LO && hm < PET_MEAL_DI_HI) {
+        return APP_PET_MEAL_DINNER;
+    }
+    return 0;
+}
+
+static bool in_sleep_hours(int hm)
+{
+    return (hm >= PET_SLEEP_START_MIN || hm < PET_SLEEP_END_MIN);
+}
+
 static int pct_to_level(int pct)
 {
     pct = (int)clamp_u32((uint32_t)pct, 0, 100);
@@ -301,6 +433,9 @@ static app_pet_stage_t pet_stage(uint32_t now, const app_pet_state_t *st)
 
 static const char *act_name(int act)
 {
+    if (act == PET_ACT_DETAIL_IDX) {
+        return i18n_pet_act_detail();
+    }
     if (act < 0 || act >= PET_ACT_COUNT) {
         return "?";
     }
@@ -309,6 +444,12 @@ static const char *act_name(int act)
     }
     if (s_act_defs[act].is_medicine) {
         return i18n_pet_act_medicine();
+    }
+    if (s_act_defs[act].is_job) {
+        if (s_stage == APP_PET_STAGE_BABY || s_stage == APP_PET_STAGE_CHILD) {
+            return pet_pick("逛街", "Shop");
+        }
+        return i18n_pet_act_job();
     }
     return pet_pick(s_act_defs[act].name_zh, s_act_defs[act].name_en);
 }
@@ -329,17 +470,18 @@ static pet_vis_t vis_from_stats(void)
     if (pet_is_sick()
         || s_pct[PET_STAT_HEALTH] < 25
         || s_pct[PET_STAT_HUNGER] < 20
-        || s_pct[PET_STAT_CLEAN] < 20) {
+        || s_clean_pct < 20) {
         return PET_VIS_SICK;
     }
     if (pet_is_sleeping()) {
         return PET_VIS_SAD;
     }
-    if (s_pct[PET_STAT_MOOD] >= 70 && s_pct[PET_STAT_HUNGER] >= 50
-        && s_pct[PET_STAT_HEALTH] >= 60) {
+    if (s_pct[PET_STAT_ENERGY] >= 70 && s_pct[PET_STAT_HUNGER] >= 50
+        && s_pct[PET_STAT_STAMINA] >= 50 && s_pct[PET_STAT_HEALTH] >= 60) {
         return PET_VIS_HAPPY;
     }
-    if (s_pct[PET_STAT_MOOD] < 30 || pet_wants_attention()) {
+    if (s_pct[PET_STAT_ENERGY] < 30 || s_pct[PET_STAT_STAMINA] < 25
+        || pet_wants_attention()) {
         return PET_VIS_SAD;
     }
     return PET_VIS_NORMAL;
@@ -363,6 +505,11 @@ static void ensure_adopted(uint32_t now)
     s_pet.flags = 0;
     s_pet.attention_since_epoch = 0;
     s_pet.sleep_start_epoch = 0;
+    s_pet.money = 20;
+    s_pet.meal_day = 0;
+    s_pet.meal_mask = 0;
+    s_pet.total_work = 0;
+    s_pet.last_duty_epoch = now;
     app_prefs_pet_set(&s_pet);
 }
 
@@ -371,10 +518,13 @@ static const char *attention_call_msg(void)
     if (s_pct[PET_STAT_HUNGER] < PET_ATTENTION_THRESH) {
         return i18n_pet_call_hungry();
     }
-    if (s_pct[PET_STAT_CLEAN] < PET_ATTENTION_THRESH) {
+    if (s_clean_pct < PET_ATTENTION_THRESH) {
         return i18n_pet_call_dirty();
     }
-    if (s_pct[PET_STAT_MOOD] < PET_ATTENTION_THRESH) {
+    if (s_pct[PET_STAT_STAMINA] < PET_ATTENTION_THRESH) {
+        return i18n_pet_call_tired();
+    }
+    if (s_pct[PET_STAT_ENERGY] < PET_ATTENTION_THRESH) {
         return i18n_pet_call_bored();
     }
     return i18n_pet_call_bored();
@@ -382,10 +532,11 @@ static const char *attention_call_msg(void)
 
 static void update_care_flags(uint32_t now)
 {
-    bool need = (!pet_is_sick() && !pet_is_sleeping()
+    bool need = (!pet_is_sick() && !pet_is_sleeping() && !pet_on_duty()
                  && (s_pct[PET_STAT_HUNGER] < PET_ATTENTION_THRESH
-                     || s_pct[PET_STAT_MOOD] < PET_ATTENTION_THRESH
-                     || s_pct[PET_STAT_CLEAN] < PET_ATTENTION_THRESH));
+                     || s_pct[PET_STAT_ENERGY] < PET_ATTENTION_THRESH
+                     || s_pct[PET_STAT_STAMINA] < PET_ATTENTION_THRESH
+                     || s_clean_pct < PET_ATTENTION_THRESH));
 
     if (need) {
         if (!pet_wants_attention()) {
@@ -402,7 +553,6 @@ static void update_care_flags(uint32_t now)
             show_toast(i18n_pet_sick(), 2000);
         }
     } else if (pet_wants_attention() && !pet_is_sick()) {
-        /* Stats recovered (e.g. after care) — drop the call. */
         pet_flag_set(APP_PET_FLAG_ATTENTION, false);
         s_pet.attention_since_epoch = 0;
         app_prefs_pet_set(&s_pet);
@@ -570,14 +720,184 @@ static pet_sprite_id_t pick_sprite(int frame)
     return PET_SPR_IDLE;
 }
 
-static void draw_attention_mark(int frame)
+static pet_emote_id_t pick_emote(void)
 {
-    if (!pet_wants_attention() || pet_is_sleeping() || (frame % 8) >= 4) {
+    if (pet_is_sleeping()) {
+        return PET_EMOTE_SLEEP;
+    }
+    if (pet_is_sick()) {
+        return PET_EMOTE_ANGRY;
+    }
+    if (pet_at_work()) {
+        return PET_EMOTE_COIN;
+    }
+    if (pet_at_school()) {
+        return PET_EMOTE_QUESTION;
+    }
+    if (s_action_left >= 0 && s_action_idx >= 0 && s_action_idx < PET_ACT_COUNT) {
+        const pet_act_def_t *d = &s_act_defs[s_action_idx];
+        if (d->is_job) {
+            return PET_EMOTE_COIN;
+        }
+        if (d->id && strcmp(d->id, "sing") == 0) {
+            return PET_EMOTE_MUSIC;
+        }
+        if (d->id && strcmp(d->id, "play") == 0) {
+            return PET_EMOTE_GAME;
+        }
+        if (d->id && strcmp(d->id, "fish") == 0) {
+            return PET_EMOTE_HOOK;
+        }
+        if (d->bump_feed) {
+            return PET_EMOTE_HEART;
+        }
+        if (d->bump_clean) {
+            return PET_EMOTE_SMILE;
+        }
+    }
+    if (pet_wants_attention()) {
+        if (s_pct[PET_STAT_HUNGER] < PET_ATTENTION_THRESH) {
+            return PET_EMOTE_SWEAT;
+        }
+        if (s_clean_pct < PET_ATTENTION_THRESH) {
+            return PET_EMOTE_ANGRY;
+        }
+        if (s_pct[PET_STAT_STAMINA] < PET_ATTENTION_THRESH) {
+            return PET_EMOTE_TEAR;
+        }
+        return PET_EMOTE_BANG;
+    }
+    if (s_vis == PET_VIS_HAPPY) {
+        return (s_anim_tick & 32) ? PET_EMOTE_HEART : PET_EMOTE_SMILE;
+    }
+    if (s_vis == PET_VIS_SAD) {
+        return PET_EMOTE_TEAR;
+    }
+    if (s_pct[PET_STAT_ENERGY] < 40) {
+        return PET_EMOTE_SWEAT;
+    }
+    return (pet_emote_id_t)PET_EMOTE_NONE;
+}
+
+static int collect_buffs(pet_buff_id_t out[PET_BUFF_SLOTS])
+{
+    int n = 0;
+    if (pet_at_school() && n < PET_BUFF_SLOTS) {
+        out[n++] = PET_BUFF_LEVELUP;
+    }
+    if (pet_at_work() && n < PET_BUFF_SLOTS) {
+        out[n++] = PET_BUFF_COFFEE;
+    }
+    if (s_is_away && !pet_on_duty() && n < PET_BUFF_SLOTS) {
+        out[n++] = PET_BUFF_TREE;
+    }
+    if (s_pct[PET_STAT_ENERGY] >= 70 && n < PET_BUFF_SLOTS) {
+        out[n++] = PET_BUFF_GLOW;
+    } else if (s_pct[PET_STAT_ENERGY] < 35 && n < PET_BUFF_SLOTS) {
+        out[n++] = PET_BUFF_COFFEE;
+    }
+    if (s_pct[PET_STAT_STAMINA] >= 70 && n < PET_BUFF_SLOTS) {
+        out[n++] = PET_BUFF_SPEED;
+    }
+    if (s_pct[PET_STAT_HEALTH] >= 70 && n < PET_BUFF_SLOTS) {
+        out[n++] = PET_BUFF_SHIELD;
+    }
+    if (s_clean_pct < 40 && n < PET_BUFF_SLOTS) {
+        out[n++] = PET_BUFF_STINK;
+    }
+    if (s_clean_pct >= 80 && n < PET_BUFF_SLOTS) {
+        out[n++] = PET_BUFF_BUBBLE;
+    }
+    if (s_pct[PET_STAT_HUNGER] >= 70 && n < PET_BUFF_SLOTS) {
+        out[n++] = PET_BUFF_FARM;
+    }
+    if (pet_is_sick() && n < PET_BUFF_SLOTS) {
+        out[n++] = PET_BUFF_MONSTER;
+    }
+    if (pet_is_sleeping() && n < PET_BUFF_SLOTS) {
+        out[n++] = PET_BUFF_DARK;
+    }
+    if (n > PET_BUFF_SLOTS) {
+        n = PET_BUFF_SLOTS;
+    }
+    return n;
+}
+
+static void refresh_buff_strip(void)
+{
+    if (!s_buff_canvas) {
         return;
     }
-    lv_color_t warn = ui_color(0xE53935);
-    draw_round(48, 6, 6, 10, 2, warn);
-    draw_fill(50, 18, 2, 2, warn);
+    /* Clear to chroma so strip is transparent between icons. */
+    for (int i = 0; i < PET_BUFF_STRIP_W * PET_BUFF_STRIP_H; i++) {
+        s_buff_cbuf[i].full = LV_COLOR_CHROMA_KEY.full;
+    }
+    pet_buff_id_t ids[PET_BUFF_SLOTS];
+    int n = collect_buffs(ids);
+    for (int i = 0; i < n; i++) {
+        pet_fx_blit_buff(s_buff_cbuf, PET_BUFF_STRIP_W, PET_BUFF_STRIP_H,
+                         1 + i * (PET_FX_CELL + 1), 1, ids[i]);
+    }
+    lv_obj_invalidate(s_buff_canvas);
+}
+
+static pet_scene_id_t pick_scene(void)
+{
+    if (pet_is_sleeping()) {
+        return PET_SCENE_SLEEP;
+    }
+    if (pet_at_school()) {
+        return PET_SCENE_SCHOOL;
+    }
+    if (pet_at_work()) {
+        return PET_SCENE_SHOP;
+    }
+    /* Part-time / shop action playing */
+    if (s_action_left >= 0 && s_action_idx >= 0 && s_action_idx < PET_ACT_COUNT
+        && s_act_defs[s_action_idx].is_job) {
+        return PET_SCENE_SHOP;
+    }
+    /* Travel / picnic / fish feel outdoor */
+    if (s_action_left >= 0 && s_action_idx >= 0 && s_action_idx < PET_ACT_COUNT) {
+        const pet_act_def_t *d = &s_act_defs[s_action_idx];
+        if (d->bump_travel || (d->id && (strcmp(d->id, "picnic") == 0
+                                         || strcmp(d->id, "fish") == 0))) {
+            return PET_SCENE_PARK;
+        }
+    }
+    if (s_is_away) {
+        return PET_SCENE_PARK;
+    }
+    return PET_SCENE_HOME;
+}
+
+static bool scene_shows_pet(pet_scene_id_t sc)
+{
+    return (sc == PET_SCENE_HOME || sc == PET_SCENE_SLEEP);
+}
+
+static void apply_scene_chrome(pet_scene_id_t sc)
+{
+    /* Readable labels over dark / busy scenes. */
+    bool dark = (sc == PET_SCENE_SLEEP);
+    lv_color_t txt = ui_color(dark ? 0xECEFF1 : PET_TEXT_DARK);
+    lv_color_t muted = ui_color(dark ? 0xB0BEC5 : PET_TEXT_MUTED);
+    if (s_meta) {
+        lv_obj_set_style_text_color(s_meta, muted, 0);
+        lv_obj_set_style_bg_color(s_meta, ui_color(dark ? 0x000000 : 0xFFFFFF), 0);
+        lv_obj_set_style_bg_opa(s_meta, dark ? LV_OPA_50 : LV_OPA_40, 0);
+        lv_obj_set_style_pad_hor(s_meta, 2, 0);
+    }
+    if (s_acts) {
+        lv_obj_set_style_text_color(s_acts, txt, 0);
+        lv_obj_set_style_bg_color(s_acts, ui_color(dark ? 0x000000 : 0xFFFFFF), 0);
+        lv_obj_set_style_bg_opa(s_acts, dark ? LV_OPA_50 : LV_OPA_40, 0);
+        lv_obj_set_style_pad_hor(s_acts, 2, 0);
+    }
+    if (s_toast) {
+        lv_obj_set_style_bg_color(s_toast, ui_color(0x000000), 0);
+        lv_obj_set_style_bg_opa(s_toast, LV_OPA_50, 0);
+    }
 }
 
 static void draw_cat(int frame)
@@ -587,12 +907,7 @@ static void draw_cat(int frame)
 
     canvas_clear_transparent();
 
-    if (pet_is_sleeping()) {
-        /* Dim night pad behind sleeping pet. */
-        draw_fill(0, 0, PET_CANVAS_W, PET_CANVAS_H, ui_color(0x1A1A2E));
-    }
-
-    /* Playing an action: flash-embedded keyframes. */
+    /* Playing an action: flash-embedded keyframes over full-screen scene. */
     if (s_action_left >= 0 && s_action_idx >= 0 && s_action_idx < PET_ACT_ANIM_COUNT) {
         int hold = PET_ACT_HOLD_TICKS > 0 ? PET_ACT_HOLD_TICKS : 1;
         int fi = s_action_elapsed / hold;
@@ -605,6 +920,12 @@ static void draw_cat(int frame)
         const uint8_t *rgb = pet_act_anims[s_action_idx].frames[fi];
         int bob = ((frame / 2) % 2) ? 0 : -1;
         blit_rgb565_frame(rgb, PET_ACT_FRAME_W, PET_ACT_FRAME_H, 0, bob);
+        pet_emote_id_t em = pick_emote();
+        if (em != (pet_emote_id_t)PET_EMOTE_NONE) {
+            pet_fx_blit_emote(s_cbuf, PET_CANVAS_W, PET_CANVAS_H,
+                              (PET_CANVAS_W - PET_FX_CELL) / 2, 0, em,
+                              (frame / 3) % PET_EMOTE_FRAMES);
+        }
         return;
     }
 
@@ -621,9 +942,8 @@ static void draw_cat(int frame)
     int oy = bob + (sc < 2 ? 2 : 0);
     int ox = 0;
     if (pet_wants_attention() && !pet_is_sleeping()) {
-        ox = ((frame / 3) % 2) ? -1 : 1; /* gentle shake when calling */
+        ox = ((frame / 3) % 2) ? -1 : 1;
     }
-    /* Action without SD: hold fallback pose. */
     if (s_action_left >= 0 && s_action_idx >= 0 && s_action_idx < PET_ACT_COUNT) {
         blit_sprite(s_act_defs[s_action_idx].spr, ox, oy);
         return;
@@ -633,22 +953,20 @@ static void draw_cat(int frame)
     if (s_vis == PET_VIS_SICK && (frame % 10) < 5) {
         draw_round(40, 18, 3, 5, 1, dim);
     }
-    draw_attention_mark(frame);
-}
 
-static void draw_away_scene(int frame)
-{
-    const ui_theme_t *th = ui_theme_get();
-    lv_color_t dim = ui_color(th->text_dim);
-    lv_color_t accent = ui_color(th->accent);
-    canvas_clear_transparent();
-    /* Tiny empty pad + bouncing dust — pet is out. */
-    draw_round(18, 40, 28, 10, 4, dim);
-    draw_fill(22, 38, 4, 2, accent);
-    draw_fill(38, 38, 4, 2, accent);
-    int ox = ((frame / 4) % 5) - 2;
-    draw_fill(30 + ox, 28, 2, 2, accent);
-    draw_fill(34 + ox, 24, 2, 2, accent);
+    /* Emote bubble above head (Stardew-style sheet). */
+    {
+        pet_emote_id_t em = pick_emote();
+        if (em != (pet_emote_id_t)PET_EMOTE_NONE) {
+            int eframe = (frame / 3) % PET_EMOTE_FRAMES;
+            int ex = (PET_CANVAS_W - PET_FX_CELL) / 2 + ox;
+            int ey = 0 + (pet_is_sleeping() ? 1 : 0);
+            if (ey < 0) {
+                ey = 0;
+            }
+            pet_fx_blit_emote(s_cbuf, PET_CANVAS_W, PET_CANVAS_H, ex, ey, em, eframe);
+        }
+    }
 }
 
 static void redraw_pet(void)
@@ -656,11 +974,19 @@ static void redraw_pet(void)
     if (!s_canvas) {
         return;
     }
-    if (s_is_away) {
-        draw_away_scene(s_anim_tick);
-    } else {
+    pet_scene_id_t sc = pick_scene();
+    pet_scenes_show(sc, s_anim_tick);
+    apply_scene_chrome(sc);
+
+    if (scene_shows_pet(sc) || (s_action_left >= 0 && !pet_on_duty())) {
+        lv_obj_clear_flag(s_canvas, LV_OBJ_FLAG_HIDDEN);
         draw_cat(s_anim_tick);
+    } else {
+        /* Full-screen location only (school / shop / park outing). */
+        canvas_clear_transparent();
+        lv_obj_add_flag(s_canvas, LV_OBJ_FLAG_HIDDEN);
     }
+    refresh_buff_strip();
 }
 
 static void stop_bob_anim(void)
@@ -710,13 +1036,114 @@ static void hud_set_level(pet_stat_hud_t *hud, int pct)
     lv_obj_set_style_img_recolor_opa(hud->icon, LV_OPA_COVER, 0);
 }
 
+static void format_age(char *buf, size_t len, uint32_t now)
+{
+    if (!buf || len == 0 || s_pet.birth_epoch == 0 || now < s_pet.birth_epoch) {
+        snprintf(buf, len, "-");
+        return;
+    }
+    uint32_t age = now - s_pet.birth_epoch;
+    uint32_t days = age / 86400u;
+    uint32_t hours = (age % 86400u) / 3600u;
+    if (days > 0) {
+        snprintf(buf, len, "%lu%s%lu%s",
+                 (unsigned long)days, i18n_pet_day_unit(),
+                 (unsigned long)hours, i18n_pet_hour_unit());
+    } else {
+        snprintf(buf, len, "%lu%s",
+                 (unsigned long)(age / 3600u), i18n_pet_hour_unit());
+    }
+}
+
+static void meal_marks(char *buf, size_t len)
+{
+    const char *b = (s_pet.meal_mask & APP_PET_MEAL_BREAKFAST) ? "早Y" : "早N";
+    const char *l = (s_pet.meal_mask & APP_PET_MEAL_LUNCH) ? "午Y" : "午N";
+    const char *d = (s_pet.meal_mask & APP_PET_MEAL_DINNER) ? "晚Y" : "晚N";
+    if (app_prefs_get_lang() == APP_LANG_EN) {
+        b = (s_pet.meal_mask & APP_PET_MEAL_BREAKFAST) ? "B+" : "B-";
+        l = (s_pet.meal_mask & APP_PET_MEAL_LUNCH) ? "L+" : "L-";
+        d = (s_pet.meal_mask & APP_PET_MEAL_DINNER) ? "D+" : "D-";
+    }
+    snprintf(buf, len, "%s %s %s", b, l, d);
+}
+
+static void refresh_detail_panel(uint32_t now)
+{
+    if (!s_detail) {
+        return;
+    }
+    char age[24];
+    char meals[24];
+    char line[160];
+    format_age(age, sizeof(age), now);
+    meal_marks(meals, sizeof(meals));
+    const char *status = i18n_pet_idle();
+    if (pet_is_sick()) {
+        status = i18n_pet_sick();
+    } else if (pet_is_sleeping()) {
+        status = i18n_pet_sleeping();
+    } else if (pet_at_school()) {
+        status = i18n_pet_at_school();
+    } else if (pet_at_work()) {
+        status = i18n_pet_at_work();
+    } else if (s_is_away) {
+        status = pet_pick("出门中", "Away");
+    }
+    snprintf(line, sizeof(line),
+             "%s %s\n%s %s\n%s %ld\n%s%d %s%d\n%s%d %s%d\n%s\n%s",
+             i18n_pet_name(), stage_label(),
+             i18n_pet_age(), age,
+             i18n_pet_money(), (long)s_pet.money,
+             i18n_pet_hunger(), s_pct[PET_STAT_HUNGER],
+             i18n_pet_energy(), s_pct[PET_STAT_ENERGY],
+             i18n_pet_stamina(), s_pct[PET_STAT_STAMINA],
+             i18n_pet_clean(), s_clean_pct,
+             meals, status);
+    lv_label_set_text(s_detail, line);
+}
+
+static void set_detail_mode(bool on)
+{
+    s_detail_mode = on;
+    if (s_detail) {
+        if (on) {
+            lv_obj_clear_flag(s_detail, LV_OBJ_FLAG_HIDDEN);
+            if (s_canvas) {
+                lv_obj_add_flag(s_canvas, LV_OBJ_FLAG_HIDDEN);
+            }
+            stop_bob_anim();
+            refresh_detail_panel((uint32_t)board_time_get_epoch());
+        } else {
+            lv_obj_add_flag(s_detail, LV_OBJ_FLAG_HIDDEN);
+            if (s_canvas) {
+                lv_obj_clear_flag(s_canvas, LV_OBJ_FLAG_HIDDEN);
+            }
+            start_bob_anim();
+            redraw_pet();
+        }
+    }
+}
+
 static void refresh_stats_labels(void)
 {
-    char line[40];
+    char line[48];
+
+    if (s_detail_mode) {
+        refresh_detail_panel((uint32_t)board_time_get_epoch());
+    }
 
     if (s_meta) {
-        if (s_is_away) {
-            lv_label_set_text(s_meta, pet_pick("出门中...", "Away..."));
+        if (s_detail_mode) {
+            lv_label_set_text(s_meta, i18n_pet_act_detail());
+        } else if (s_is_away || pet_on_duty()) {
+            if (pet_at_school()) {
+                lv_label_set_text(s_meta, i18n_pet_at_school());
+            } else if (pet_at_work()) {
+                lv_label_set_text(s_meta, i18n_pet_at_work());
+            } else {
+                lv_label_set_text(s_meta, pet_pick("出门中...", "Away..."));
+            }
         } else if (pet_is_sleeping()) {
             lv_label_set_text(s_meta, i18n_pet_sleeping());
         } else if (pet_is_sick()) {
@@ -724,7 +1151,8 @@ static void refresh_stats_labels(void)
         } else if (pet_wants_attention()) {
             lv_label_set_text(s_meta, attention_call_msg());
         } else {
-            snprintf(line, sizeof(line), "%s · %s", i18n_pet_name(), stage_label());
+            snprintf(line, sizeof(line), "%s · %s  $%ld",
+                     i18n_pet_name(), stage_label(), (long)s_pet.money);
             lv_label_set_text(s_meta, line);
         }
     }
@@ -743,6 +1171,151 @@ static void refresh_stats_labels(void)
     }
 }
 
+static void sync_daily_life(uint32_t now)
+{
+    int hm = 0;
+    int wday = 0;
+    uint8_t day_key = 0;
+    if (!local_hm(&hm, &wday, &day_key)) {
+        return;
+    }
+    bool dirty = false;
+    bool weekday = (wday >= 1 && wday <= 5);
+
+    if (s_pet.meal_day != day_key) {
+        s_pet.meal_day = day_key;
+        s_pet.meal_mask = 0;
+        dirty = true;
+    }
+
+    /* Missed meal penalties once past each window. */
+    static uint8_t s_miss_day;
+    static uint8_t s_miss_noted;
+    if (s_miss_day != day_key) {
+        s_miss_day = day_key;
+        s_miss_noted = 0;
+    }
+    struct {
+        int end;
+        uint8_t bit;
+    } meals[] = {
+        { PET_MEAL_BF_HI, APP_PET_MEAL_BREAKFAST },
+        { PET_MEAL_LU_HI, APP_PET_MEAL_LUNCH },
+        { PET_MEAL_DI_HI, APP_PET_MEAL_DINNER },
+    };
+    for (int i = 0; i < 3; i++) {
+        if (hm >= meals[i].end
+            && !(s_pet.meal_mask & meals[i].bit)
+            && !(s_miss_noted & meals[i].bit)) {
+            s_miss_noted |= meals[i].bit;
+            drain_pct_epoch(&s_pet.last_feed_epoch, now, PET_HUNGER_FULL_SEC, 20);
+            dirty = true;
+            show_toast(i18n_pet_meal_miss(), 1600);
+        }
+    }
+
+    /* Night auto-sleep / morning auto-wake. */
+    if (in_sleep_hours(hm)) {
+        if (!pet_is_sleeping() && !pet_is_sick()) {
+            pet_flag_set(APP_PET_FLAG_LIGHTS_OFF, true);
+            pet_flag_set(APP_PET_FLAG_AUTO_SLEEP, true);
+            pet_flag_set(APP_PET_FLAG_AT_SCHOOL, false);
+            pet_flag_set(APP_PET_FLAG_AT_WORK, false);
+            s_pet.sleep_start_epoch = now;
+            s_pet.last_sleep_epoch = now;
+            if (s_pct[PET_STAT_HUNGER] >= PET_HUNGER_OK_REST) {
+                s_pet.last_play_epoch = now;
+            }
+            add_pct_epoch(&s_pet.last_fit_epoch, now, PET_STAMINA_FULL_SEC, 15, 100);
+            dirty = true;
+            stop_bob_anim();
+        }
+    } else if (pet_is_sleeping()) {
+        /* Morning wake (auto night sleep or leftover lights-off). */
+        uint32_t slept = 0;
+        if (s_pet.sleep_start_epoch != 0 && now > s_pet.sleep_start_epoch) {
+            slept = now - s_pet.sleep_start_epoch;
+        }
+        if (slept >= PET_SLEEP_MIN_SEC || pet_flag(APP_PET_FLAG_AUTO_SLEEP)) {
+            pet_flag_set(APP_PET_FLAG_LIGHTS_OFF, false);
+            pet_flag_set(APP_PET_FLAG_AUTO_SLEEP, false);
+            s_pet.sleep_start_epoch = 0;
+            s_pet.last_sleep_epoch = now;
+            add_pct_epoch(&s_pet.last_fit_epoch, now, PET_STAMINA_FULL_SEC, 40, 100);
+            if (decay_pct(now, s_pet.last_feed_epoch, PET_HUNGER_FULL_SEC) >= PET_HUNGER_OK_REST) {
+                s_pet.last_play_epoch = now;
+            }
+            dirty = true;
+            if (!s_detail_mode) {
+                start_bob_anim();
+            }
+        }
+    }
+
+    /* School / work duty windows. */
+    bool want_school = weekday && !pet_is_sleeping() && !pet_is_sick()
+        && (s_stage == APP_PET_STAGE_CHILD || s_stage == APP_PET_STAGE_TEEN)
+        && hm >= PET_SCHOOL_START_MIN && hm < PET_SCHOOL_END_MIN;
+    bool want_work = weekday && !pet_is_sleeping() && !pet_is_sick()
+        && s_stage == APP_PET_STAGE_ADULT
+        && hm >= PET_WORK_START_MIN && hm < PET_WORK_END_MIN;
+
+    if (want_school != pet_at_school()) {
+        pet_flag_set(APP_PET_FLAG_AT_SCHOOL, want_school);
+        if (want_school) {
+            s_is_away = true;
+            s_away_until_us = 0;
+            stop_bob_anim();
+        } else if (!want_work) {
+            s_is_away = false;
+            start_bob_anim();
+        }
+        dirty = true;
+    }
+    if (want_work != pet_at_work()) {
+        pet_flag_set(APP_PET_FLAG_AT_WORK, want_work);
+        if (want_work) {
+            s_is_away = true;
+            s_away_until_us = 0;
+            stop_bob_anim();
+        } else if (!want_school) {
+            s_is_away = false;
+            start_bob_anim();
+        }
+        dirty = true;
+    }
+
+    /* Periodic drain / pay while on duty. */
+    if (pet_on_duty()) {
+        if (s_pet.last_duty_epoch == 0) {
+            s_pet.last_duty_epoch = now;
+            dirty = true;
+        } else if (now > s_pet.last_duty_epoch
+                   && (now - s_pet.last_duty_epoch) >= PET_DUTY_TICK_SEC) {
+            uint32_t ticks = (now - s_pet.last_duty_epoch) / PET_DUTY_TICK_SEC;
+            if (ticks > 12) {
+                ticks = 12;
+            }
+            for (uint32_t t = 0; t < ticks; t++) {
+                drain_pct_epoch(&s_pet.last_play_epoch, now, PET_ENERGY_FULL_SEC, 8);
+                drain_pct_epoch(&s_pet.last_fit_epoch, now, PET_STAMINA_FULL_SEC, 10);
+                if (pet_at_work()) {
+                    int pay = PET_WORK_PAY_MIN
+                        + (int)(esp_random() % (uint32_t)(PET_WORK_PAY_MAX - PET_WORK_PAY_MIN + 1));
+                    s_pet.money += pay;
+                    s_pet.total_work++;
+                }
+            }
+            s_pet.last_duty_epoch = now;
+            dirty = true;
+        }
+    }
+
+    if (dirty) {
+        app_prefs_pet_set(&s_pet);
+    }
+}
+
 static void recompute_state(void)
 {
     uint32_t now = (uint32_t)board_time_get_epoch();
@@ -754,26 +1327,26 @@ static void recompute_state(void)
         return;
     }
     ensure_adopted(now);
+    s_stage = pet_stage(now, &s_pet);
 
     s_pct[PET_STAT_HUNGER] = decay_pct(now, s_pet.last_feed_epoch, PET_HUNGER_FULL_SEC);
-    s_pct[PET_STAT_MOOD] = decay_pct(now, s_pet.last_play_epoch, PET_MOOD_FULL_SEC);
-    s_pct[PET_STAT_CLEAN] = decay_pct(now, s_pet.last_clean_epoch, PET_CLEAN_FULL_SEC);
-    int fit = decay_pct(now, s_pet.last_fit_epoch, PET_FIT_FULL_SEC);
-    int travel = decay_pct(now, s_pet.last_travel_epoch, PET_TRAVEL_FULL_SEC);
+    s_pct[PET_STAT_ENERGY] = decay_pct(now, s_pet.last_play_epoch, PET_ENERGY_FULL_SEC);
+    s_pct[PET_STAT_STAMINA] = decay_pct(now, s_pet.last_fit_epoch, PET_STAMINA_FULL_SEC);
+    s_clean_pct = decay_pct(now, s_pet.last_clean_epoch, PET_CLEAN_FULL_SEC);
+    s_travel_pct = decay_pct(now, s_pet.last_travel_epoch, PET_TRAVEL_FULL_SEC);
 
-    /* Hunger / fitness drag mood down. */
-    s_pct[PET_STAT_MOOD] -= (100 - s_pct[PET_STAT_HUNGER]) / 4;
-    s_pct[PET_STAT_MOOD] -= (100 - fit) / 6;
-    if (s_pct[PET_STAT_MOOD] < 0) {
-        s_pct[PET_STAT_MOOD] = 0;
+    /* Low food / stamina drag energy. */
+    s_pct[PET_STAT_ENERGY] -= (100 - s_pct[PET_STAT_HUNGER]) / 5;
+    s_pct[PET_STAT_ENERGY] -= (100 - s_pct[PET_STAT_STAMINA]) / 6;
+    if (s_pct[PET_STAT_ENERGY] < 0) {
+        s_pct[PET_STAT_ENERGY] = 0;
     }
 
-    /* Health blends vitals; fitness & travel raise it. */
-    int health = (s_pct[PET_STAT_HUNGER] * 28
-                  + s_pct[PET_STAT_MOOD] * 22
-                  + s_pct[PET_STAT_CLEAN] * 22
-                  + fit * 14
-                  + travel * 14) / 100;
+    int health = (s_pct[PET_STAT_HUNGER] * 26
+                  + s_pct[PET_STAT_ENERGY] * 22
+                  + s_pct[PET_STAT_STAMINA] * 22
+                  + s_clean_pct * 18
+                  + s_travel_pct * 12) / 100;
     if (pet_is_sick()) {
         health = health * 45 / 100;
         if (health > 35) {
@@ -788,13 +1361,20 @@ static void recompute_state(void)
     }
     s_pct[PET_STAT_HEALTH] = health;
 
-    s_stage = pet_stage(now, &s_pet);
+    sync_daily_life(now);
+    /* Refresh after duty drains. */
+    s_pct[PET_STAT_HUNGER] = decay_pct(now, s_pet.last_feed_epoch, PET_HUNGER_FULL_SEC);
+    s_pct[PET_STAT_ENERGY] = decay_pct(now, s_pet.last_play_epoch, PET_ENERGY_FULL_SEC);
+    s_pct[PET_STAT_STAMINA] = decay_pct(now, s_pet.last_fit_epoch, PET_STAMINA_FULL_SEC);
+    s_clean_pct = decay_pct(now, s_pet.last_clean_epoch, PET_CLEAN_FULL_SEC);
+
     update_care_flags(now);
 
     pet_vis_t next = vis_from_stats();
     bool vis_changed = (next != s_vis);
     s_vis = next;
-    if (vis_changed && s_action_left < 0 && !pet_is_sleeping()) {
+    if (vis_changed && s_action_left < 0 && !pet_is_sleeping() && !pet_on_duty()
+        && !s_detail_mode) {
         start_bob_anim();
     }
 }
@@ -837,19 +1417,42 @@ static lv_obj_t *create_screen(void)
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
-    /* Top HUD: hunger / mood / clean / health (20px icons). */
+    /* Full-screen life scene under HUD + pet. */
+    pet_scenes_attach(scr);
+
+    /* Top HUD: food / energy / stamina / health (reuse mood/clean art). */
     make_stat_icon(scr, &s_hud[PET_STAT_HUNGER], 0, PET_COL_HUNGER,
                    &pet_icon_hunger_0, &pet_icon_hunger_1,
                    &pet_icon_hunger_2, &pet_icon_hunger_3);
-    make_stat_icon(scr, &s_hud[PET_STAT_MOOD], 1, PET_COL_MOOD,
+    make_stat_icon(scr, &s_hud[PET_STAT_ENERGY], 1, PET_COL_ENERGY,
                    &pet_icon_mood_0, &pet_icon_mood_1,
                    &pet_icon_mood_2, &pet_icon_mood_3);
-    make_stat_icon(scr, &s_hud[PET_STAT_CLEAN], 2, PET_COL_CLEAN,
+    make_stat_icon(scr, &s_hud[PET_STAT_STAMINA], 2, PET_COL_STAMINA,
                    &pet_icon_clean_0, &pet_icon_clean_1,
                    &pet_icon_clean_2, &pet_icon_clean_3);
     make_stat_icon(scr, &s_hud[PET_STAT_HEALTH], 3, PET_COL_HEALTH,
                    &pet_icon_health_0, &pet_icon_health_1,
                    &pet_icon_health_2, &pet_icon_health_3);
+
+    /* Status buff strip (farm/coffee/stink/...) under HUD. */
+    s_buff_canvas = lv_canvas_create(scr);
+    lv_canvas_set_buffer(s_buff_canvas, s_buff_cbuf, PET_BUFF_STRIP_W, PET_BUFF_STRIP_H,
+                         LV_IMG_CF_TRUE_COLOR_CHROMA_KEYED);
+    lv_obj_set_size(s_buff_canvas, PET_BUFF_STRIP_W, PET_BUFF_STRIP_H);
+    lv_obj_set_pos(s_buff_canvas, LV_HOR_RES - PET_BUFF_STRIP_W - 2, PET_BUFF_STRIP_Y);
+    lv_obj_set_style_bg_opa(s_buff_canvas, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(s_buff_canvas, 0, 0);
+    lv_obj_set_style_pad_all(s_buff_canvas, 0, 0);
+
+    s_detail = lv_label_create(scr);
+    lv_obj_set_style_text_font(s_detail, s_font, 0);
+    lv_obj_set_style_text_color(s_detail, ui_color(PET_TEXT_DARK), 0);
+    lv_obj_set_style_text_line_space(s_detail, -2, 0);
+    lv_obj_set_width(s_detail, LV_HOR_RES - 8);
+    lv_label_set_long_mode(s_detail, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(s_detail, LV_TEXT_ALIGN_LEFT, 0);
+    lv_obj_set_pos(s_detail, 4, PET_CANVAS_Y - 2);
+    lv_obj_add_flag(s_detail, LV_OBJ_FLAG_HIDDEN);
 
     s_canvas = lv_canvas_create(scr);
     lv_canvas_set_buffer(s_canvas, s_cbuf, PET_CANVAS_W, PET_CANVAS_H,
@@ -875,7 +1478,7 @@ static lv_obj_t *create_screen(void)
     s_toast = lv_label_create(scr);
     lv_label_set_text(s_toast, "");
     lv_obj_set_style_text_font(s_toast, s_font, 0);
-    lv_obj_set_style_text_color(s_toast, ui_color(PET_COL_MOOD), 0);
+    lv_obj_set_style_text_color(s_toast, ui_color(PET_COL_ENERGY), 0);
     lv_obj_set_width(s_toast, LV_HOR_RES - 8);
     lv_label_set_long_mode(s_toast, LV_LABEL_LONG_CLIP);
     lv_obj_set_style_text_align(s_toast, LV_TEXT_ALIGN_CENTER, 0);
@@ -912,11 +1515,15 @@ static void destroy_ui(void)
     lv_obj_t *old = s_scr;
     s_scr = NULL;
     s_canvas = NULL;
+    s_buff_canvas = NULL;
     s_meta = NULL;
     s_acts = NULL;
     s_toast = NULL;
+    s_detail = NULL;
+    s_detail_mode = false;
     memset(s_hud, 0, sizeof(s_hud));
     lv_obj_del_async(old);
+    pet_scenes_deinit();
 }
 
 static void ensure_ui(void)
@@ -933,8 +1540,22 @@ static void apply_act_bumps(const pet_act_def_t *def, uint32_t now)
     if (def->bump_feed) {
         s_pet.last_feed_epoch = now;
         s_pet.total_feed++;
+        /* Food restores stamina but cannot fully refill it. */
+        add_pct_epoch(&s_pet.last_fit_epoch, now, PET_STAMINA_FULL_SEC, 28, PET_STAMINA_FOOD_CAP);
+        uint8_t meal = 0;
+        int hm = 0;
+        if (local_hm(&hm, NULL, NULL)) {
+            meal = meal_bit_for_hm(hm);
+        }
+        if (meal) {
+            if (s_pet.meal_mask & meal) {
+                /* already counted this slot */
+            } else {
+                s_pet.meal_mask |= meal;
+            }
+        }
     }
-    if (def->bump_mood) {
+    if (def->bump_energy) {
         s_pet.last_play_epoch = now;
         s_pet.total_play++;
     }
@@ -942,8 +1563,17 @@ static void apply_act_bumps(const pet_act_def_t *def, uint32_t now)
         s_pet.last_clean_epoch = now;
         s_pet.total_clean++;
     }
-    if (def->bump_fit) {
+    if (def->bump_stamina) {
+        /* Rest: stamina up; energy only if satiety is OK. */
         s_pet.last_fit_epoch = now;
+        s_pet.total_fit++;
+        int hunger = decay_pct(now, s_pet.last_feed_epoch, PET_HUNGER_FULL_SEC);
+        if (hunger >= PET_HUNGER_OK_REST) {
+            add_pct_epoch(&s_pet.last_play_epoch, now, PET_ENERGY_FULL_SEC, 35, 100);
+        }
+    }
+    if (def->cost_stamina) {
+        drain_pct_epoch(&s_pet.last_fit_epoch, now, PET_STAMINA_FULL_SEC, 18);
         s_pet.total_fit++;
     }
     if (def->bump_travel) {
@@ -954,7 +1584,8 @@ static void apply_act_bumps(const pet_act_def_t *def, uint32_t now)
 
 static void start_away(void)
 {
-    if (pet_is_sick() || pet_wants_attention() || pet_is_sleeping()) {
+    if (pet_is_sick() || pet_wants_attention() || pet_is_sleeping()
+        || pet_on_duty() || s_detail_mode) {
         return;
     }
     uint32_t r = esp_random();
@@ -1003,10 +1634,10 @@ static void do_lights_toggle(uint32_t now)
             slept = now - s_pet.sleep_start_epoch;
         }
         pet_flag_set(APP_PET_FLAG_LIGHTS_OFF, false);
+        pet_flag_set(APP_PET_FLAG_AUTO_SLEEP, false);
         s_pet.sleep_start_epoch = 0;
         if (slept < PET_SLEEP_MIN_SEC) {
-            /* Early wake mood penalty. */
-            uint32_t back = (PET_MOOD_FULL_SEC * PET_WAKE_MOOD_PENALTY_PCT) / 100u;
+            uint32_t back = (PET_ENERGY_FULL_SEC * PET_WAKE_ENERGY_PENALTY_PCT) / 100u;
             if (back > now) {
                 s_pet.last_play_epoch = 1;
             } else {
@@ -1014,8 +1645,13 @@ static void do_lights_toggle(uint32_t now)
             }
             show_toast(i18n_pet_wake_early(), 2200);
         } else {
-            s_pet.last_play_epoch = now;
+            int hunger = decay_pct(now, s_pet.last_feed_epoch, PET_HUNGER_FULL_SEC);
             s_pet.last_fit_epoch = now;
+            if (hunger >= PET_HUNGER_OK_REST) {
+                s_pet.last_play_epoch = now;
+            } else {
+                add_pct_epoch(&s_pet.last_play_epoch, now, PET_ENERGY_FULL_SEC, 20, 100);
+            }
             s_pet.last_sleep_epoch = now;
             show_toast(i18n_pet_lights_on(), 1800);
         }
@@ -1025,11 +1661,14 @@ static void do_lights_toggle(uint32_t now)
     }
 
     pet_flag_set(APP_PET_FLAG_LIGHTS_OFF, true);
+    pet_flag_set(APP_PET_FLAG_AUTO_SLEEP, false);
     s_pet.sleep_start_epoch = now;
     s_pet.last_sleep_epoch = now;
-    /* Rest recovers mood / fitness a bit. */
-    s_pet.last_play_epoch = now;
-    s_pet.last_fit_epoch = now;
+    /* Rest: stamina recovers; energy if food OK. */
+    add_pct_epoch(&s_pet.last_fit_epoch, now, PET_STAMINA_FULL_SEC, 25, 100);
+    if (decay_pct(now, s_pet.last_feed_epoch, PET_HUNGER_FULL_SEC) >= PET_HUNGER_OK_REST) {
+        add_pct_epoch(&s_pet.last_play_epoch, now, PET_ENERGY_FULL_SEC, 25, 100);
+    }
     app_prefs_pet_set(&s_pet);
     stop_bob_anim();
     show_toast(i18n_pet_lights_off(), 1800);
@@ -1042,8 +1681,9 @@ static void do_action(int act)
         show_toast(i18n_pet_need_time(), 1500);
         return;
     }
-    if (s_is_away) {
-        show_toast(pet_pick("还在外面呢...", "Still out..."), 1200);
+    if (act == PET_ACT_DETAIL_IDX) {
+        set_detail_mode(!s_detail_mode);
+        refresh_stats_labels();
         return;
     }
     if (act < 0 || act >= PET_ACT_COUNT) {
@@ -1053,6 +1693,18 @@ static void do_action(int act)
 
     const pet_act_def_t *def = &s_act_defs[act];
 
+    if (s_detail_mode) {
+        set_detail_mode(false);
+    }
+
+    if (pet_on_duty() && !def->ok_on_duty) {
+        show_toast(i18n_pet_duty_block(), 1400);
+        return;
+    }
+    if (s_is_away && !pet_on_duty()) {
+        show_toast(pet_pick("还在外面呢...", "Still out..."), 1200);
+        return;
+    }
     if (pet_is_sleeping() && !def->ok_when_sleep) {
         show_toast(i18n_pet_sleep_block(), 1400);
         return;
@@ -1070,7 +1722,28 @@ static void do_action(int act)
         return;
     }
 
-    if (def->is_medicine) {
+    if (def->is_job) {
+        if (s_stage == APP_PET_STAGE_BABY || s_stage == APP_PET_STAGE_CHILD) {
+            /* Young: treat as shopping outing — energy only. */
+            s_pet.last_play_epoch = now;
+            s_pet.total_play++;
+            app_prefs_pet_set(&s_pet);
+            show_toast(pet_pick("买到小礼物", "Souvenir!"), 2000);
+        } else {
+            int energy = decay_pct(now, s_pet.last_play_epoch, PET_ENERGY_FULL_SEC);
+            int stamina = decay_pct(now, s_pet.last_fit_epoch, PET_STAMINA_FULL_SEC);
+            if (energy < PET_JOB_COST_ENERGY || stamina < PET_JOB_COST_STAMINA) {
+                show_toast(i18n_pet_job_tired(), 1800);
+                return;
+            }
+            drain_pct_epoch(&s_pet.last_play_epoch, now, PET_ENERGY_FULL_SEC, PET_JOB_COST_ENERGY);
+            drain_pct_epoch(&s_pet.last_fit_epoch, now, PET_STAMINA_FULL_SEC, PET_JOB_COST_STAMINA);
+            s_pet.money += PET_JOB_PAY;
+            s_pet.total_work++;
+            app_prefs_pet_set(&s_pet);
+            show_toast(i18n_pet_job_ok(), 2200);
+        }
+    } else if (def->is_medicine) {
         if (!pet_is_sick()) {
             show_toast(pet_pick("现在很健康", "Already healthy"), 1400);
             return;
@@ -1084,20 +1757,43 @@ static void do_action(int act)
         app_prefs_pet_set(&s_pet);
         show_toast(i18n_pet_medicine_ok(), 2200);
     } else {
-        apply_act_bumps(def, now);
-        /* Care that fixes a low need clears the call sooner. */
-        if (def->bump_feed || def->bump_clean || def->bump_mood) {
+        if (def->bump_feed) {
+            uint8_t meal = 0;
+            int hm = 0;
+            if (local_hm(&hm, NULL, NULL)) {
+                meal = meal_bit_for_hm(hm);
+            }
+            if (meal && (s_pet.meal_mask & meal)) {
+                show_toast(i18n_pet_meal_done(), 1400);
+                /* still allow snack top-up but weaker */
+                add_pct_epoch(&s_pet.last_feed_epoch, now, PET_HUNGER_FULL_SEC, 15, 100);
+                add_pct_epoch(&s_pet.last_fit_epoch, now, PET_STAMINA_FULL_SEC, 8, PET_STAMINA_FOOD_CAP);
+                app_prefs_pet_set(&s_pet);
+            } else {
+                apply_act_bumps(def, now);
+                app_prefs_pet_set(&s_pet);
+                show_toast(pet_pick(def->toast_zh, def->toast_en), 2200);
+            }
+        } else {
+            apply_act_bumps(def, now);
+            if (def->bump_feed || def->bump_clean || def->bump_energy || def->bump_stamina) {
+                pet_flag_set(APP_PET_FLAG_ATTENTION, false);
+                s_pet.attention_since_epoch = 0;
+            }
+            app_prefs_pet_set(&s_pet);
+
+            const char *toast = pet_pick(def->toast_zh, def->toast_en);
+            if (def->bump_travel) {
+                int ti = (int)(esp_random() % (uint32_t)PET_TRIP_N);
+                toast = pet_pick(s_trip_zh[ti], s_trip_en[ti]);
+            }
+            show_toast(toast, 2200);
+        }
+        if (def->bump_feed || def->bump_clean || def->bump_energy || def->bump_stamina) {
             pet_flag_set(APP_PET_FLAG_ATTENTION, false);
             s_pet.attention_since_epoch = 0;
+            app_prefs_pet_set(&s_pet);
         }
-        app_prefs_pet_set(&s_pet);
-
-        const char *toast = pet_pick(def->toast_zh, def->toast_en);
-        if (def->bump_travel) {
-            int ti = (int)(esp_random() % (uint32_t)PET_TRIP_N);
-            toast = pet_pick(s_trip_zh[ti], s_trip_en[ti]);
-        }
-        show_toast(toast, 2200);
     }
 
     clear_action_anim();
@@ -1137,12 +1833,15 @@ static void pet_page_enter(void)
     s_last_stat_us = 0;
     s_is_away = false;
     s_away_until_us = 0;
+    s_detail_mode = false;
     s_next_event_us = esp_timer_get_time() + 15000000LL; /* first outing chance ~15s */
     s_vis = PET_VIS_NORMAL;
     ensure_ui();
     lv_scr_load(s_scr);
     refresh_ui();
-    start_bob_anim();
+    if (!pet_on_duty() && !pet_is_sleeping()) {
+        start_bob_anim();
+    }
     lv_refr_now(lv_disp_get_default());
 }
 
@@ -1172,8 +1871,9 @@ static void pet_page_update(void)
 
     if (s_is_away && s_away_until_us > 0 && now_us >= s_away_until_us) {
         finish_away();
-    } else if (!s_is_away && s_action_left < 0 && now_us >= s_next_event_us) {
-        /* Travel-frog idle: random outing while hanging around. */
+    } else if (!s_is_away && !pet_on_duty() && !s_detail_mode
+               && s_action_left < 0 && now_us >= s_next_event_us) {
+        /* Random outing while free (not school/work/sleep). */
         s_next_event_us = now_us + (int64_t)(18000 + (esp_random() % 22000)) * 1000;
         if (!pet_is_sick() && !pet_wants_attention() && !pet_is_sleeping()
             && (esp_random() % 100u) < 40u) {
@@ -1198,16 +1898,21 @@ static void pet_page_exit(void)
 void pet_page_on_key(uint32_t key)
 {
     if (key == LV_KEY_ESC) {
+        if (s_detail_mode) {
+            set_detail_mode(false);
+            refresh_stats_labels();
+            return;
+        }
         page_back();
         return;
     }
     if (key == LV_KEY_LEFT) {
-        s_act = (s_act + PET_ACT_COUNT - 1) % PET_ACT_COUNT;
+        s_act = (s_act + PET_ACT_UI_COUNT - 1) % PET_ACT_UI_COUNT;
         refresh_stats_labels();
         return;
     }
     if (key == LV_KEY_RIGHT) {
-        s_act = (s_act + 1) % PET_ACT_COUNT;
+        s_act = (s_act + 1) % PET_ACT_UI_COUNT;
         refresh_stats_labels();
         return;
     }

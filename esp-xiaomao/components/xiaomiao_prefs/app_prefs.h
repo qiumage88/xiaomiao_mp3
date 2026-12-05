@@ -171,11 +171,18 @@ void app_prefs_poem_get_progress(app_poem_progress_t *out);
 void app_prefs_poem_set_progress(const app_poem_progress_t *in);
 
 /** Virtual pet — timestamps drive hunger/mood/growth over real time. */
-#define APP_PET_MAGIC 0x50455433u /* PET3 */
+#define APP_PET_MAGIC 0x50455434u /* PET4 */
 
 #define APP_PET_FLAG_SICK        (1u << 0)
 #define APP_PET_FLAG_LIGHTS_OFF  (1u << 1)
 #define APP_PET_FLAG_ATTENTION   (1u << 2)
+#define APP_PET_FLAG_AT_SCHOOL   (1u << 3)
+#define APP_PET_FLAG_AT_WORK     (1u << 4)
+#define APP_PET_FLAG_AUTO_SLEEP  (1u << 5)
+
+#define APP_PET_MEAL_BREAKFAST   (1u << 0)
+#define APP_PET_MEAL_LUNCH       (1u << 1)
+#define APP_PET_MEAL_DINNER      (1u << 2)
 
 typedef enum {
     APP_PET_STAGE_EGG = 0,
@@ -188,22 +195,28 @@ typedef enum {
 typedef struct {
     uint32_t magic;
     uint32_t birth_epoch;
-    uint32_t last_feed_epoch;
-    uint32_t last_play_epoch;
+    uint32_t last_feed_epoch;   /* satiety / hunger */
+    uint32_t last_play_epoch;   /* energy (recreation) */
     uint32_t last_clean_epoch;
-    uint32_t last_fit_epoch;
+    uint32_t last_fit_epoch;    /* stamina */
     uint32_t last_travel_epoch;
     uint32_t total_feed;
     uint32_t total_play;
     uint32_t total_clean;
     uint32_t total_fit;
     uint32_t total_travel;
-    /* PET3 care loop */
     uint32_t flags;
     uint32_t last_medicine_epoch;
     uint32_t last_sleep_epoch;
     uint32_t attention_since_epoch;
     uint32_t sleep_start_epoch;
+    /* PET4 life sim */
+    int32_t money;
+    uint8_t meal_day;           /* (mon<<5)|mday marker */
+    uint8_t meal_mask;          /* APP_PET_MEAL_* eaten today */
+    uint8_t reserved[2];
+    uint32_t total_work;
+    uint32_t last_duty_epoch;   /* school/work pay/drain tick */
 } app_pet_state_t;
 
 void app_prefs_pet_get(app_pet_state_t *out);

@@ -208,8 +208,9 @@ void xiaomiao_launcher_start(void)
 
     app_prefs_init();
     ui_theme_load();
-    board_time_init();
+    /* TZ before clock init so RTC local time maps correctly into soft clock. */
     board_time_set_tz_offset_min(app_prefs_get_tz_offset_min());
+    board_time_init();
 #if XIAOMIAO_FEATURE_SENSORS
     adc_sensors_init();
 #endif

@@ -24,10 +24,13 @@ const char *i18n_menu_midi(void) { return pick("MIDI", "MIDI"); }
 const char *i18n_menu_pet(void) { return pick("宠物", "Pet"); }
 const char *i18n_pet_title(void) { return pick("宠物养成", "Pet Care"); }
 const char *i18n_pet_name(void) { return pick("鲸酱", "Kujira"); }
-const char *i18n_pet_hunger(void) { return pick("饥饿", "Hunger"); }
+const char *i18n_pet_hunger(void) { return pick("饱食", "Food"); }
 const char *i18n_pet_mood(void) { return pick("心情", "Mood"); }
 const char *i18n_pet_clean(void) { return pick("清洁", "Clean"); }
 const char *i18n_pet_health(void) { return pick("健康", "Health"); }
+const char *i18n_pet_energy(void) { return pick("精力", "Energy"); }
+const char *i18n_pet_stamina(void) { return pick("体力", "Stamina"); }
+const char *i18n_pet_money(void) { return pick("金币", "Coins"); }
 const char *i18n_pet_age(void) { return pick("年龄", "Age"); }
 const char *i18n_pet_hour_unit(void) { return pick("小时", "h"); }
 const char *i18n_pet_day_unit(void) { return pick("天", "d"); }
@@ -62,6 +65,17 @@ const char *i18n_pet_act_lights_off(void) { return pick("关灯", "Lights Off");
 const char *i18n_pet_act_lights_on(void) { return pick("开灯", "Lights On"); }
 const char *i18n_pet_wake_early(void) { return pick("被吵醒了,有点烦", "Woken too soon!"); }
 const char *i18n_pet_sleep_block(void) { return pick("在睡觉呢...", "Shh, sleeping..."); }
+const char *i18n_pet_act_detail(void) { return pick("详情", "Status"); }
+const char *i18n_pet_act_job(void) { return pick("兼职", "Part-time"); }
+const char *i18n_pet_at_school(void) { return pick("上学中...", "At school..."); }
+const char *i18n_pet_at_work(void) { return pick("上班中...", "At work..."); }
+const char *i18n_pet_meal_miss(void) { return pick("错过一餐了", "Missed a meal"); }
+const char *i18n_pet_meal_done(void) { return pick("这顿吃过了", "Already ate"); }
+const char *i18n_pet_duty_block(void) { return pick("现在没空哦", "Busy right now"); }
+const char *i18n_pet_job_ok(void) { return pick("赚到金币啦!", "Earned coins!"); }
+const char *i18n_pet_job_tired(void) { return pick("太累了,先休息", "Too tired — rest"); }
+const char *i18n_pet_call_tired(void) { return pick("好累!", "Exhausted!"); }
+const char *i18n_pet_idle(void) { return pick("空闲", "Free"); }
 const char *i18n_daily_cut_title(void) { return pick("每日一斩", "Daily Cut"); }
 const char *i18n_vocab_title(void) { return pick("单词斩", "Vocab"); }
 const char *i18n_vocab_empty(void) {

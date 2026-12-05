@@ -16,6 +16,8 @@ idf_component_register(
         "poem_page.c"
         "midi_page.c"
         "pet_page.c"
+        "pet_scenes.c"
+        "pet_fx.c"
         "pet_sprites.c"
         "pet_act_anims.c"
         "pet_icons.c"
@@ -38,6 +40,7 @@ idf_component_register(
         xiaomiao_ebook
         bt_audio
         xiaomiao_tts
+        heap
 )
 
 target_compile_definitions(${COMPONENT_LIB} PRIVATE
