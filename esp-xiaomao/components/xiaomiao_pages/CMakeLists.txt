@@ -16,6 +16,8 @@ idf_component_register(
         "poem_page.c"
         "midi_page.c"
         "pet_page.c"
+        "pet_life.c"
+        "pet_sv_atlas.c"
         "pet_scenes.c"
         "pet_fx.c"
         "pet_sprites.c"

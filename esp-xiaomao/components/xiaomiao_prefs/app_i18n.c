@@ -76,6 +76,23 @@ const char *i18n_pet_job_ok(void) { return pick("赚到金币啦!", "Earned coin
 const char *i18n_pet_job_tired(void) { return pick("太累了,先休息", "Too tired — rest"); }
 const char *i18n_pet_call_tired(void) { return pick("好累!", "Exhausted!"); }
 const char *i18n_pet_idle(void) { return pick("空闲", "Free"); }
+const char *i18n_pet_warehouse(void) { return pick("仓库", "Storage"); }
+const char *i18n_pet_farm(void) { return pick("农场", "Farm"); }
+const char *i18n_pet_market(void) { return pick("超市", "Market"); }
+const char *i18n_pet_cook(void) { return pick("做饭", "Cook"); }
+const char *i18n_pet_river(void) { return pick("选河", "River"); }
+const char *i18n_pet_sell(void) { return pick("出售", "Sell"); }
+const char *i18n_pet_buy(void) { return pick("购买", "Buy"); }
+const char *i18n_pet_eat(void) { return pick("食用", "Eat"); }
+const char *i18n_pet_hook(void) { return pick("提竿!", "Hook!"); }
+const char *i18n_pet_fish_fail(void) { return pick("鱼跑了...", "Got away..."); }
+const char *i18n_pet_wh_full(void) { return pick("仓库满了", "Storage full"); }
+const char *i18n_pet_no_money(void) { return pick("金币不够", "Not enough"); }
+const char *i18n_pet_plant(void) { return pick("种植", "Plant"); }
+const char *i18n_pet_harvest(void) { return pick("收获", "Harvest"); }
+const char *i18n_pet_collect(void) { return pick("收取", "Collect"); }
+const char *i18n_pet_water(void) { return pick("浇水", "Water"); }
+const char *i18n_pet_ship(void) { return pick("出货箱", "Shipping"); }
 const char *i18n_daily_cut_title(void) { return pick("每日一斩", "Daily Cut"); }
 const char *i18n_vocab_title(void) { return pick("单词斩", "Vocab"); }
 const char *i18n_vocab_empty(void) {

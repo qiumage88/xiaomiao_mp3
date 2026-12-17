@@ -4,6 +4,8 @@
 #include "pet_scenes.h"
 #include "pet_sprites.h"
 #include "pet_act_anims.h"
+#include "pet_life.h"
+#include "pet_sv_atlas.h"
 
 #include "app_i18n.h"
 #include "app_prefs.h"
@@ -110,25 +112,57 @@ typedef struct {
 /* Indices match pet_act_anims[]; shop slot doubles as part-time job. */
 static const pet_act_def_t s_act_defs[] = {
     /* id, zh, en, toast_zh, toast_en, feed, energy, clean, stamina, travel, cost_sta, sick, sleep, duty, med, lights, job, spr */
-    { "feed",     "喂食", "Feed",   "吃饱啦!",     "Yummy!",      1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, PET_SPR_FEED },
+    /* duty=1: care allowed during school/work (must be able to feed). */
+    { "feed",     "喂食", "Feed",   "吃饱啦!",     "Yummy!",      1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, PET_SPR_FEED },
     { "play",     "玩耍", "Play",   "精神多了!",   "Energized!",  0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
-    { "clean",    "清洁", "Clean",  "好干净!",     "Fresh!",      0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, PET_SPR_CLEAN },
+    { "clean",    "清洁", "Clean",  "好干净!",     "Fresh!",      0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, PET_SPR_CLEAN },
     { "medicine", "吃药", "Meds",   "药吃完了!",   "All better!", 0, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, PET_SPR_CLEAN },
     { "lights",   "关灯", "Lights", "关灯睡觉~",   "Lights out!", 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, PET_SPR_IDLE },
     { "nap",      "午睡", "Nap",    "体力回来了",  "Rested!",     0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, PET_SPR_IDLE },
-    { "fish",     "钓鱼", "Fish",   "钓到小鱼!",   "Caught one!", 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
+    { "fish",     "钓鱼", "Fish",   "去钓鱼吧",    "Go fish!",    0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, PET_SPR_PLAY },
     { "read",     "读书", "Read",   "放松一下",    "Relaxed!",    0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, PET_SPR_IDLE },
-    { "bath",     "泡澡", "Bath",   "泡得暖暖的",  "So cozy!",    0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, PET_SPR_CLEAN },
+    { "bath",     "泡澡", "Bath",   "泡得暖暖的",  "So cozy!",    0, 1, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, PET_SPR_CLEAN },
     { "shop",     "兼职", "Job",    "赚到金币啦!", "Earned!",     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, PET_SPR_PLAY },
-    { "picnic",   "野餐", "Picnic", "野餐真美味",  "Picnic yum!", 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, PET_SPR_FEED },
+    { "picnic",   "野餐", "Picnic", "野餐真美味",  "Picnic yum!", 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, PET_SPR_FEED },
     { "sing",     "唱歌", "Sing",   "心情不错",    "La la la!",   0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
     { "stretch",  "伸展", "Stretch","精神一振!",   "Limber!",     0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
     { "fit",      "健身", "Fit",    "出了身汗!",   "Pumped!",     0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
     { "travel",   "旅行", "Trip",   "旅途愉快!",   "Bon voyage!", 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, PET_SPR_PLAY },
+    { "warehouse","仓库", "Storage","仓库",        "Storage",     0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, PET_SPR_IDLE },
+    { "farm",     "农场", "Farm",   "农场",        "Farm",        0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, PET_SPR_PLAY },
+    { "market",   "超市", "Market", "超市",        "Market",      0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, PET_SPR_PLAY },
+    { "cook",     "做饭", "Cook",   "做饭",        "Cook",        0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, PET_SPR_FEED },
 };
 #define PET_ACT_COUNT       ((int)(sizeof(s_act_defs) / sizeof(s_act_defs[0])))
 #define PET_ACT_DETAIL_IDX  PET_ACT_COUNT
-#define PET_ACT_UI_COUNT    (PET_ACT_COUNT + 1)
+
+/* Two-level menu: root categories → actions (keeps s_act_defs indices for anims). */
+typedef enum {
+    PET_MG_ROOT = 0,
+    PET_MG_CARE,
+    PET_MG_FUN,
+    PET_MG_OUT,
+    PET_MG_HOME,
+} pet_menu_group_t;
+
+#define PET_MENU_OPEN_CARE   (-10)
+#define PET_MENU_OPEN_FUN    (-11)
+#define PET_MENU_OPEN_OUT    (-12)
+#define PET_MENU_OPEN_HOME   (-13)
+#define PET_MENU_DETAIL      (-2)
+
+static const int8_t s_menu_root[] = {
+    PET_MENU_OPEN_CARE, PET_MENU_OPEN_FUN, PET_MENU_OPEN_OUT, PET_MENU_OPEN_HOME, PET_MENU_DETAIL
+};
+/* feed play clean med lights nap bath */
+static const int8_t s_menu_care[] = { 0, 1, 2, 3, 4, 5, 8 };
+/* read sing stretch fit picnic */
+static const int8_t s_menu_fun[]  = { 7, 11, 12, 13, 10 };
+/* fish job travel */
+static const int8_t s_menu_out[]  = { 6, 9, 14 };
+/* warehouse farm market cook */
+#define PET_MENU_SHIP  (-20)
+static const int8_t s_menu_home[] = { 15, 16, 17, 18, PET_MENU_SHIP };
 
 static const char *const s_trip_zh[] = {
     "去了海边捡贝壳",
@@ -220,7 +254,9 @@ static lv_draw_rect_dsc_t s_rect;
 static lv_draw_line_dsc_t s_line;
 
 static app_pet_state_t s_pet;
-static int s_act; /* index into UI acts (includes detail) */
+static int s_act; /* legacy; menu uses s_menu_g / s_menu_i */
+static pet_menu_group_t s_menu_g;
+static int s_menu_i;
 static pet_vis_t s_vis;
 static app_pet_stage_t s_stage;
 static int s_pct[PET_STAT_COUNT];
@@ -228,6 +264,33 @@ static int s_clean_pct;
 static int s_travel_pct;
 static bool s_detail_mode;
 static lv_obj_t *s_detail;
+
+typedef enum {
+    PET_MODE_HOME = 0,
+    PET_MODE_DETAIL,
+    PET_MODE_RIVER,
+    PET_MODE_FISH,
+    PET_MODE_WAREHOUSE,
+    PET_MODE_FARM,
+    PET_MODE_SEED,
+    PET_MODE_SHOP,
+    PET_MODE_COOK,
+} pet_ui_mode_t;
+
+static pet_ui_mode_t s_mode;
+static app_pet_eco_t s_eco;
+static int s_mode_sel;
+static int s_fish_cursor;
+static int s_fish_zone;
+static int s_fish_dir;
+static int s_fish_ticks;
+static uint8_t s_wh_idx[PET_WH_SLOTS];
+static int s_wh_n;
+static uint8_t s_pending_animal;
+static uint8_t s_seed_list[4];
+static int s_seed_n;
+static int s_seed_plot;
+static int s_farm_buff_ticks;
 
 static uint16_t s_anim_tick;
 static int16_t s_action_left; /* anim ticks of one-shot action; <0 = idle */
@@ -247,6 +310,15 @@ static void stop_bob_anim(void);
 static void recompute_state(void);
 static void refresh_stats_labels(void);
 static void redraw_pet(void);
+static void do_action(int act);
+static void eco_save(void);
+static const char *menu_label(void);
+static void menu_enter_item(void);
+static int menu_count(void);
+static void fill_mode_panel(void);
+static void redraw_farm_map(void);
+static const char *farm_sel_status(void);
+static void refresh_detail_panel(uint32_t now);
 
 static void clear_action_anim(void)
 {
@@ -452,6 +524,110 @@ static const char *act_name(int act)
         return i18n_pet_act_job();
     }
     return pet_pick(s_act_defs[act].name_zh, s_act_defs[act].name_en);
+}
+
+
+static int menu_count(void)
+{
+    switch (s_menu_g) {
+    case PET_MG_CARE: return (int)(sizeof(s_menu_care) / sizeof(s_menu_care[0]));
+    case PET_MG_FUN:  return (int)(sizeof(s_menu_fun) / sizeof(s_menu_fun[0]));
+    case PET_MG_OUT:  return (int)(sizeof(s_menu_out) / sizeof(s_menu_out[0]));
+    case PET_MG_HOME: return (int)(sizeof(s_menu_home) / sizeof(s_menu_home[0]));
+    default:          return (int)(sizeof(s_menu_root) / sizeof(s_menu_root[0]));
+    }
+}
+
+static int8_t menu_item_code(int idx)
+{
+    int n = menu_count();
+    if (idx < 0 || idx >= n) {
+        return PET_MENU_DETAIL;
+    }
+    switch (s_menu_g) {
+    case PET_MG_CARE: return s_menu_care[idx];
+    case PET_MG_FUN:  return s_menu_fun[idx];
+    case PET_MG_OUT:  return s_menu_out[idx];
+    case PET_MG_HOME: return s_menu_home[idx];
+    default:          return s_menu_root[idx];
+    }
+}
+
+static const char *menu_group_name(pet_menu_group_t g)
+{
+    switch (g) {
+    case PET_MG_CARE: return pet_pick("照顾", "Care");
+    case PET_MG_FUN:  return pet_pick("休闲", "Fun");
+    case PET_MG_OUT:  return pet_pick("外出", "Out");
+    case PET_MG_HOME: return pet_pick("家园", "Home");
+    default:          return pet_pick("菜单", "Menu");
+    }
+}
+
+static const char *menu_label(void)
+{
+    int8_t code = menu_item_code(s_menu_i);
+    if (code == PET_MENU_OPEN_CARE) return pet_pick("照顾", "Care");
+    if (code == PET_MENU_OPEN_FUN)  return pet_pick("休闲", "Fun");
+    if (code == PET_MENU_OPEN_OUT)  return pet_pick("外出", "Out");
+    if (code == PET_MENU_OPEN_HOME) return pet_pick("家园", "Home");
+    if (code == PET_MENU_DETAIL)    return i18n_pet_act_detail();
+    if (code == PET_MENU_SHIP)      return i18n_pet_ship();
+    if (code >= 0 && code < PET_ACT_COUNT) {
+        return act_name((int)code);
+    }
+    return "?";
+}
+
+static void menu_enter_item(void)
+{
+    int8_t code = menu_item_code(s_menu_i);
+    if (code == PET_MENU_OPEN_CARE) {
+        s_menu_g = PET_MG_CARE;
+        s_menu_i = 0;
+        refresh_stats_labels();
+        return;
+    }
+    if (code == PET_MENU_OPEN_FUN) {
+        s_menu_g = PET_MG_FUN;
+        s_menu_i = 0;
+        refresh_stats_labels();
+        return;
+    }
+    if (code == PET_MENU_OPEN_OUT) {
+        s_menu_g = PET_MG_OUT;
+        s_menu_i = 0;
+        refresh_stats_labels();
+        return;
+    }
+    if (code == PET_MENU_OPEN_HOME) {
+        s_menu_g = PET_MG_HOME;
+        s_menu_i = 0;
+        refresh_stats_labels();
+        return;
+    }
+    if (code == PET_MENU_DETAIL) {
+        do_action(PET_ACT_DETAIL_IDX);
+        return;
+    }
+    if (code == PET_MENU_SHIP) {
+        int coins = pet_life_ship_bin(&s_eco);
+        if (coins <= 0) {
+            show_toast(pet_pick("没什么可卖", "Nothing to ship"), 1400);
+        } else {
+            s_pet.money += coins;
+            eco_save();
+            app_prefs_pet_set(&s_pet);
+            char msg[40];
+            snprintf(msg, sizeof(msg), "+$%d", coins);
+            show_toast(msg, 1800);
+            refresh_stats_labels();
+        }
+        return;
+    }
+    if (code >= 0 && code < PET_ACT_COUNT) {
+        do_action((int)code);
+    }
 }
 
 static const char *stage_label(void)
@@ -808,7 +984,7 @@ static int collect_buffs(pet_buff_id_t out[PET_BUFF_SLOTS])
     if (s_clean_pct >= 80 && n < PET_BUFF_SLOTS) {
         out[n++] = PET_BUFF_BUBBLE;
     }
-    if (s_pct[PET_STAT_HUNGER] >= 70 && n < PET_BUFF_SLOTS) {
+    if ((s_farm_buff_ticks > 0 || s_pct[PET_STAT_HUNGER] >= 70) && n < PET_BUFF_SLOTS) {
         out[n++] = PET_BUFF_FARM;
     }
     if (pet_is_sick() && n < PET_BUFF_SLOTS) {
@@ -843,6 +1019,15 @@ static void refresh_buff_strip(void)
 
 static pet_scene_id_t pick_scene(void)
 {
+    if (s_mode == PET_MODE_FISH || s_mode == PET_MODE_RIVER) {
+        return PET_SCENE_RIVER;
+    }
+    if (s_mode == PET_MODE_FARM) {
+        return PET_SCENE_FARM;
+    }
+    if (s_mode == PET_MODE_SHOP) {
+        return PET_SCENE_SHOP;
+    }
     if (pet_is_sleeping()) {
         return PET_SCENE_SLEEP;
     }
@@ -852,14 +1037,18 @@ static pet_scene_id_t pick_scene(void)
     if (pet_at_work()) {
         return PET_SCENE_SHOP;
     }
-    /* Part-time / shop action playing */
     if (s_action_left >= 0 && s_action_idx >= 0 && s_action_idx < PET_ACT_COUNT
         && s_act_defs[s_action_idx].is_job) {
         return PET_SCENE_SHOP;
     }
-    /* Travel / picnic / fish feel outdoor */
     if (s_action_left >= 0 && s_action_idx >= 0 && s_action_idx < PET_ACT_COUNT) {
         const pet_act_def_t *d = &s_act_defs[s_action_idx];
+        if (d->id && strcmp(d->id, "farm") == 0) {
+            return PET_SCENE_FARM;
+        }
+        if (d->id && (strcmp(d->id, "market") == 0 || strcmp(d->id, "cook") == 0)) {
+            return PET_SCENE_SHOP;
+        }
         if (d->bump_travel || (d->id && (strcmp(d->id, "picnic") == 0
                                          || strcmp(d->id, "fish") == 0))) {
             return PET_SCENE_PARK;
@@ -978,7 +1167,8 @@ static void redraw_pet(void)
     pet_scenes_show(sc, s_anim_tick);
     apply_scene_chrome(sc);
 
-    if (scene_shows_pet(sc) || (s_action_left >= 0 && !pet_on_duty())) {
+    /* Show pet at home/sleep, or while an action anim plays (e.g. feed at school). */
+    if (scene_shows_pet(sc) || s_action_left >= 0) {
         lv_obj_clear_flag(s_canvas, LV_OBJ_FLAG_HIDDEN);
         draw_cat(s_anim_tick);
     } else {
@@ -1103,25 +1293,592 @@ static void refresh_detail_panel(uint32_t now)
     lv_label_set_text(s_detail, line);
 }
 
-static void set_detail_mode(bool on)
+
+static bool mode_is_panel(void)
 {
-    s_detail_mode = on;
+    return s_mode == PET_MODE_DETAIL || s_mode == PET_MODE_RIVER
+        || s_mode == PET_MODE_FISH
+        || s_mode == PET_MODE_WAREHOUSE || s_mode == PET_MODE_FARM || s_mode == PET_MODE_SEED
+        || s_mode == PET_MODE_SHOP || s_mode == PET_MODE_COOK;
+}
+
+static bool lang_zh(void)
+{
+    return app_prefs_get_lang() != APP_LANG_EN;
+}
+
+static void eco_save(void)
+{
+    pet_life_eco_save(&s_eco);
+}
+
+static void refresh_wh_list(void)
+{
+    s_wh_n = pet_life_wh_list(&s_eco, s_wh_idx, PET_WH_SLOTS);
+    if (s_mode_sel >= s_wh_n) {
+        s_mode_sel = s_wh_n > 0 ? s_wh_n - 1 : 0;
+    }
+}
+
+static void set_ui_mode(pet_ui_mode_t mode)
+{
+    s_mode = mode;
+    s_detail_mode = (mode == PET_MODE_DETAIL);
+    s_mode_sel = 0;
+    if (mode == PET_MODE_WAREHOUSE || mode == PET_MODE_COOK) {
+        refresh_wh_list();
+    }
+    if (mode == PET_MODE_RIVER) {
+        s_mode_sel = s_eco.river_sel < PET_RIVER_COUNT ? s_eco.river_sel : 0;
+    }
+    if (mode == PET_MODE_FISH) {
+        s_fish_cursor = 0;
+        s_fish_dir = 1;
+        s_fish_ticks = 0;
+        s_fish_zone = (int)(esp_random() % 30u) + 8;
+    }
     if (s_detail) {
-        if (on) {
+        if (mode_is_panel()) {
             lv_obj_clear_flag(s_detail, LV_OBJ_FLAG_HIDDEN);
-            if (s_canvas) {
+            if (s_canvas && mode != PET_MODE_FISH) {
                 lv_obj_add_flag(s_canvas, LV_OBJ_FLAG_HIDDEN);
             }
+            if (s_canvas && mode == PET_MODE_FISH) {
+                lv_obj_clear_flag(s_canvas, LV_OBJ_FLAG_HIDDEN);
+            }
             stop_bob_anim();
-            refresh_detail_panel((uint32_t)board_time_get_epoch());
+            if (mode == PET_MODE_FARM) {
+                if (s_detail) {
+                    lv_obj_add_flag(s_detail, LV_OBJ_FLAG_HIDDEN);
+                }
+                redraw_farm_map();
+            } else if (mode == PET_MODE_SEED) {
+                if (s_canvas) {
+                    lv_obj_add_flag(s_canvas, LV_OBJ_FLAG_HIDDEN);
+                }
+                fill_mode_panel();
+            } else if (mode == PET_MODE_DETAIL) {
+                refresh_detail_panel((uint32_t)board_time_get_epoch());
+            } else {
+                fill_mode_panel();
+            }
         } else {
             lv_obj_add_flag(s_detail, LV_OBJ_FLAG_HIDDEN);
             if (s_canvas) {
                 lv_obj_clear_flag(s_canvas, LV_OBJ_FLAG_HIDDEN);
             }
-            start_bob_anim();
+            if (s_buff_canvas) {
+                lv_obj_clear_flag(s_buff_canvas, LV_OBJ_FLAG_HIDDEN);
+            }
+            for (int i = 0; i < PET_STAT_COUNT; i++) {
+                if (s_hud[i].icon) {
+                    lv_obj_clear_flag(s_hud[i].icon, LV_OBJ_FLAG_HIDDEN);
+                }
+            }
+            if (!pet_is_sleeping() && !pet_on_duty()) {
+                start_bob_anim();
+            }
             redraw_pet();
         }
+    }
+}
+
+static void fill_mode_panel(void)
+{
+    char line[256];
+    bool zh = lang_zh();
+    if (!s_detail) {
+        return;
+    }
+    if (s_mode == PET_MODE_RIVER) {
+        const pet_river_def_t *r = pet_life_river((uint8_t)s_mode_sel);
+        snprintf(line, sizeof(line), "%s\n<%s>\n%s\nB:%s",
+                 i18n_pet_river(),
+                 r ? (zh ? r->name_zh : r->name_en) : "?",
+                 r ? (zh ? r->hint_zh : r->hint_en) : "",
+                 i18n_pet_hook());
+        lv_label_set_text(s_detail, line);
+        return;
+    }
+    if (s_mode == PET_MODE_WAREHOUSE) {
+        refresh_wh_list();
+        if (s_wh_n <= 0) {
+            snprintf(line, sizeof(line), "%s\n(%s)\nB:%s / %s",
+                     i18n_pet_warehouse(), zh ? "空" : "Empty",
+                     i18n_pet_sell(), i18n_pet_eat());
+        } else {
+            uint8_t si = s_wh_idx[s_mode_sel];
+            const pet_wh_slot_t *sl = &s_eco.slots[si];
+            int price = pet_life_item_sell_price(sl->id, sl->quality);
+            const char *qmark = (sl->quality >= 2) ? "***" : (sl->quality == 1 ? "**" : "");
+            snprintf(line, sizeof(line), "%s %d/%d\n>%s%s x%d\n$%d  B:%s/%s",
+                     i18n_pet_warehouse(), s_mode_sel + 1, s_wh_n,
+                     pet_life_item_name(sl->id, zh), qmark, sl->count,
+                     price, i18n_pet_sell(), i18n_pet_eat());
+        }
+        lv_label_set_text(s_detail, line);
+        return;
+    }
+    if (s_mode == PET_MODE_FARM) {
+        if (s_detail) {
+            lv_obj_add_flag(s_detail, LV_OBJ_FLAG_HIDDEN);
+        }
+        redraw_farm_map();
+        return;
+    }
+    if (s_mode == PET_MODE_SEED) {
+        if (s_seed_n <= 0) {
+            lv_label_set_text(s_detail, zh ? "无种子" : "No seeds");
+        } else {
+            int si = s_mode_sel < s_seed_n ? s_mode_sel : 0;
+            uint8_t sid = s_seed_list[si];
+            snprintf(line, sizeof(line), "%s\n>%s x%d\nB:%s",
+                     zh ? "选种子" : "Pick seed",
+                     pet_life_item_name(sid, zh),
+                     pet_life_wh_count(&s_eco, sid),
+                     i18n_pet_plant());
+            lv_label_set_text(s_detail, line);
+        }
+        if (s_detail) {
+            lv_obj_clear_flag(s_detail, LV_OBJ_FLAG_HIDDEN);
+        }
+        return;
+    }
+    if (s_mode == PET_MODE_SHOP) {
+        const pet_shop_def_t *sh = pet_life_shop(s_mode_sel);
+        snprintf(line, sizeof(line), "%s $%ld\n>%s\n$%d\nB:%s",
+                 i18n_pet_market(), (long)s_pet.money,
+                 sh ? (zh ? sh->name_zh : sh->name_en) : "?",
+                 sh ? sh->price : 0, i18n_pet_buy());
+        lv_label_set_text(s_detail, line);
+        return;
+    }
+    if (s_mode == PET_MODE_COOK) {
+        const pet_recipe_def_t *rc = pet_life_recipe((uint8_t)s_mode_sel);
+        bool ok = rc && pet_life_can_cook(&s_eco, (uint8_t)s_mode_sel);
+        bool un = rc && pet_life_recipe_unlocked(&s_eco, (uint8_t)s_mode_sel);
+        snprintf(line, sizeof(line), "%s %d/%d\n>%s\n%s\nB:%s",
+                 i18n_pet_cook(), s_mode_sel + 1, pet_life_recipe_count(),
+                 rc ? (zh ? rc->name_zh : rc->name_en) : "?",
+                 !un ? (zh ? "未解锁" : "Locked") : (ok ? (zh ? "可做" : "Ready") : (zh ? "缺材料" : "Need items")),
+                 i18n_pet_cook());
+        lv_label_set_text(s_detail, line);
+        return;
+    }
+    if (s_mode == PET_MODE_FISH) {
+        snprintf(line, sizeof(line), "%s\n%s", i18n_pet_hook(),
+                 zh ? "绿区按B提竿" : "Press B in green");
+        lv_label_set_text(s_detail, line);
+        return;
+    }
+}
+
+
+static void farm_fill_view(pet_farm_view_t *v)
+{
+    memset(v, 0, sizeof(*v));
+    for (int i = 0; i < PET_FARM_PLOTS; i++) {
+        v->plot_stage[i] = s_eco.plots[i].stage;
+        v->plot_seed[i] = s_eco.plots[i].crop_seed;
+        v->plot_watered[i] = s_eco.plots[i].watered;
+    }
+    for (int i = 0; i < PET_FARM_PENS; i++) {
+        v->pen_animal[i] = s_eco.pens[i].animal;
+        v->pen_ready[i] = s_eco.pens[i].ready;
+    }
+    v->sel = (int8_t)s_mode_sel;
+    v->money = s_pet.money;
+    v->ranch = (s_mode_sel >= PET_FARM_PLOTS) ? 1 : 0;
+    uint8_t dk = 0;
+    if (local_hm(NULL, NULL, &dk)) {
+        v->day = dk;
+    } else {
+        v->day = 1;
+    }
+}
+
+static void redraw_farm_map(void)
+{
+    pet_farm_view_t v;
+    farm_fill_view(&v);
+    pet_scenes_show_farm_view(&v, s_anim_tick);
+    apply_scene_chrome(PET_SCENE_FARM);
+    if (s_canvas) {
+        lv_obj_add_flag(s_canvas, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (s_detail) {
+        lv_obj_add_flag(s_detail, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (s_buff_canvas) {
+        lv_obj_add_flag(s_buff_canvas, LV_OBJ_FLAG_HIDDEN);
+    }
+    /* Full-bleed farm map: hide care HUD icons. */
+    for (int i = 0; i < PET_STAT_COUNT; i++) {
+        if (s_hud[i].icon) {
+            lv_obj_add_flag(s_hud[i].icon, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+}
+
+static const char *farm_sel_status(void)
+{
+    static char buf[72];
+    bool zh = lang_zh();
+    if (s_mode_sel < PET_FARM_PLOTS) {
+        const pet_plot_t *p = &s_eco.plots[s_mode_sel];
+        const char *st = zh ? "空地" : "Empty";
+        if (p->stage == 1) st = zh ? "发芽" : "Sprout";
+        else if (p->stage == 2) st = zh ? "生长" : "Growing";
+        else if (p->stage >= 3) st = zh ? "成熟!" : "Ripe!";
+        const char *crop = p->crop_seed ? pet_life_item_name(p->crop_seed, zh) : (zh ? "田块" : "Plot");
+        const char *wet = (!p->crop_seed) ? "-" : (p->watered ? (zh ? "湿" : "Wet") : (zh ? "干" : "Dry"));
+        const char *act = (p->stage >= 3) ? i18n_pet_harvest()
+            : (p->stage == 0 ? i18n_pet_plant()
+               : (p->watered ? (zh ? "已浇" : "OK") : i18n_pet_water()));
+        snprintf(buf, sizeof(buf), "%s%d %s %s %s|B:%s",
+                 zh ? "田" : "P", s_mode_sel + 1, crop, st, wet, act);
+    } else {
+        int pen = s_mode_sel - PET_FARM_PLOTS;
+        const pet_pen_t *p = &s_eco.pens[pen];
+        const char *an = zh ? "空栏" : "Empty";
+        if (p->animal == PET_ANIMAL_CHICKEN) an = zh ? "鸡笼" : "Chicken";
+        else if (p->animal == PET_ANIMAL_COW) an = zh ? "牛栏" : "Cow";
+        const char *st = p->ready ? (zh ? "可收!" : "Ready!")
+            : (p->animal ? (zh ? "养殖中" : "Raising") : (zh ? "待安置" : "Place"));
+        const char *act = p->ready ? i18n_pet_collect()
+            : ((s_pending_animal && !p->animal) ? (zh ? "安置" : "Place")
+               : (zh ? "查看" : "OK"));
+        snprintf(buf, sizeof(buf), "%s%d %s %s|B:%s",
+                 zh ? "栏" : "Pen", pen + 1, an, st, act);
+    }
+    return buf;
+}
+
+static void draw_fish_minigame(void)
+{
+    if (!s_canvas || s_mode != PET_MODE_FISH) {
+        return;
+    }
+    canvas_clear_transparent();
+    int bar_x = 4, bar_y = 28, bar_w = 56, bar_h = 10;
+    s_rect.bg_color = ui_color(0x37474F);
+    s_rect.bg_opa = LV_OPA_COVER;
+    s_rect.border_width = 0;
+    lv_canvas_draw_rect(s_canvas, bar_x, bar_y, bar_w, bar_h, &s_rect);
+    int zw = pet_life_fish_zone_w(s_eco.river_sel);
+    if (s_fish_zone + zw > bar_w) {
+        s_fish_zone = bar_w - zw;
+    }
+    s_rect.bg_color = ui_color(0x66BB6A);
+    lv_canvas_draw_rect(s_canvas, bar_x + s_fish_zone, bar_y, zw, bar_h, &s_rect);
+    pet_sv_blit(s_cbuf, PET_CANVAS_W, PET_CANVAS_H,
+                bar_x + s_fish_zone + (zw > 24 ? (zw - 24) / 2 : 0), bar_y + 1, PET_SV_FISH_BAR);
+    int cx = s_fish_cursor;
+    if (cx < 0) cx = 0;
+    if (cx > bar_w - 12) cx = bar_w - 12;
+    pet_sv_blit(s_cbuf, PET_CANVAS_W, PET_CANVAS_H, bar_x + cx, bar_y - 6, PET_SV_FISH_MARKER);
+    pet_sv_blit(s_cbuf, PET_CANVAS_W, PET_CANVAS_H, 24, 8, PET_SV_TOOL_ROD);
+    lv_obj_invalidate(s_canvas);
+}
+
+static void tick_fish_minigame(void)
+{
+    if (s_mode != PET_MODE_FISH) {
+        return;
+    }
+    s_fish_ticks++;
+    s_fish_cursor += s_fish_dir * (1 + (int)s_eco.river_sel);
+    if (s_fish_cursor >= 53) {
+        s_fish_cursor = 53;
+        s_fish_dir = -1;
+    } else if (s_fish_cursor <= 0) {
+        s_fish_cursor = 0;
+        s_fish_dir = 1;
+    }
+    /* drift green zone slowly */
+    if ((s_fish_ticks % 8) == 0) {
+        int zw = pet_life_fish_zone_w(s_eco.river_sel);
+        s_fish_zone += ((int)(esp_random() % 3u) - 1);
+        if (s_fish_zone < 0) s_fish_zone = 0;
+        if (s_fish_zone + zw > 56) s_fish_zone = 56 - zw;
+    }
+    draw_fish_minigame();
+}
+
+static void finish_fish_attempt(bool success)
+{
+    if (!success) {
+        show_toast(i18n_pet_fish_fail(), 1600);
+        set_ui_mode(PET_MODE_HOME);
+        refresh_stats_labels();
+        return;
+    }
+    int hm = 0;
+    local_hm(&hm, NULL, NULL);
+    uint8_t fish = pet_life_roll_fish_tod(s_eco.river_sel, hm);
+    uint8_t q = pet_life_roll_quality(fish);
+    if (!pet_life_wh_add_q(&s_eco, fish, 1, q)) {
+        show_toast(i18n_pet_wh_full(), 1600);
+        set_ui_mode(PET_MODE_HOME);
+        refresh_stats_labels();
+        return;
+    }
+    eco_save();
+    char msg[56];
+    const char *stars = (q >= 2) ? "***" : (q == 1 ? "**" : "*");
+    snprintf(msg, sizeof(msg), "%s %s %s",
+             lang_zh() ? "钓到" : "Caught",
+             pet_life_item_name(fish, lang_zh()), stars);
+    show_toast(msg, 2200);
+    /* light energy bump for the outing */
+    uint32_t now = (uint32_t)board_time_get_epoch();
+    if (now) {
+        add_pct_epoch(&s_pet.last_play_epoch, now, PET_ENERGY_FULL_SEC, 10, 100);
+        drain_pct_epoch(&s_pet.last_fit_epoch, now, PET_STAMINA_FULL_SEC, 8);
+        app_prefs_pet_set(&s_pet);
+    }
+    set_ui_mode(PET_MODE_HOME);
+    recompute_state();
+    refresh_stats_labels();
+    redraw_pet();
+}
+
+static void try_hook_fish(void)
+{
+    int zw = pet_life_fish_zone_w(s_eco.river_sel);
+    bool hit = (s_fish_cursor >= s_fish_zone && s_fish_cursor <= s_fish_zone + zw);
+    finish_fish_attempt(hit);
+}
+
+static void mode_enter_action(void)
+{
+    uint32_t now = (uint32_t)board_time_get_epoch();
+    bool zh = lang_zh();
+    if (s_mode == PET_MODE_RIVER) {
+        s_eco.river_sel = (uint8_t)s_mode_sel;
+        eco_save();
+        set_ui_mode(PET_MODE_FISH);
+        fill_mode_panel();
+        draw_fish_minigame();
+        show_toast(i18n_pet_hook(), 1200);
+        return;
+    }
+    if (s_mode == PET_MODE_FISH) {
+        try_hook_fish();
+        return;
+    }
+    if (s_mode == PET_MODE_WAREHOUSE) {
+        refresh_wh_list();
+        if (s_wh_n <= 0) {
+            show_toast(zh ? "仓库是空的" : "Empty", 1200);
+            return;
+        }
+        uint8_t si = s_wh_idx[s_mode_sel];
+        const pet_item_def_t *it = pet_life_item(s_eco.slots[si].id);
+        uint8_t id = s_eco.slots[si].id;
+        if (it && it->kind == PET_KIND_DISH) {
+            if (!pet_life_wh_take(&s_eco, id, 1)) {
+                return;
+            }
+            eco_save();
+            if (now) {
+                int bump = pet_life_dish_feed_pct(id);
+                add_pct_epoch(&s_pet.last_feed_epoch, now, PET_HUNGER_FULL_SEC, bump, 100);
+                add_pct_epoch(&s_pet.last_fit_epoch, now, PET_STAMINA_FULL_SEC, bump / 2, PET_STAMINA_FOOD_CAP);
+                s_pet.last_play_epoch = now;
+                s_pet.total_feed++;
+                int hm = 0;
+                uint8_t meal = 0;
+                if (local_hm(&hm, NULL, NULL)) {
+                    meal = meal_bit_for_hm(hm);
+                }
+                if (meal) {
+                    s_pet.meal_mask |= meal;
+                }
+                app_prefs_pet_set(&s_pet);
+            }
+            show_toast(i18n_pet_eat(), 1600);
+            fill_mode_panel();
+            recompute_state();
+            refresh_stats_labels();
+            return;
+        }
+        uint8_t q = s_eco.slots[si].quality;
+        int price = pet_life_item_sell_price(id, q);
+        if (!pet_life_wh_take(&s_eco, id, 1)) {
+            return;
+        }
+        s_pet.money += price;
+        eco_save();
+        app_prefs_pet_set(&s_pet);
+        char msg[40];
+        snprintf(msg, sizeof(msg), "+$%d", price);
+        show_toast(msg, 1400);
+        fill_mode_panel();
+        refresh_stats_labels();
+        return;
+    }
+    if (s_mode == PET_MODE_SEED) {
+        uint8_t day_key = 0;
+        int hm = 0;
+        local_hm(&hm, NULL, &day_key);
+        if (s_seed_n <= 0 || s_mode_sel >= s_seed_n) {
+            set_ui_mode(PET_MODE_FARM);
+            return;
+        }
+        uint8_t seed = s_seed_list[s_mode_sel];
+        if (decay_pct(now, s_pet.last_fit_epoch, PET_STAMINA_FULL_SEC) < 8) {
+            show_toast(i18n_pet_job_tired(), 1400);
+            return;
+        }
+        if (pet_life_plant(&s_eco, s_seed_plot, seed, now, day_key)) {
+            drain_pct_epoch(&s_pet.last_fit_epoch, now, PET_STAMINA_FULL_SEC, 8);
+            eco_save();
+            app_prefs_pet_set(&s_pet);
+            show_toast(i18n_pet_plant(), 1400);
+            s_farm_buff_ticks = 40;
+            set_ui_mode(PET_MODE_FARM);
+            s_mode_sel = s_seed_plot;
+            redraw_farm_map();
+            refresh_stats_labels();
+        } else {
+            show_toast(zh ? "种不了" : "Can't plant", 1200);
+        }
+        return;
+    }
+    if (s_mode == PET_MODE_FARM) {
+        if (s_mode_sel < PET_FARM_PLOTS) {
+            int plot = s_mode_sel;
+            uint8_t day_key = 0;
+            int hm = 0;
+            local_hm(&hm, NULL, &day_key);
+            if (s_eco.plots[plot].stage >= 3) {
+                if (pet_life_harvest(&s_eco, plot)) {
+                    eco_save();
+                    show_toast(i18n_pet_harvest(), 1400);
+                } else {
+                    show_toast(i18n_pet_wh_full(), 1400);
+                }
+            } else if (s_eco.plots[plot].stage == 0 || s_eco.plots[plot].crop_seed == 0) {
+                s_seed_n = pet_life_list_seeds(&s_eco, s_seed_list, 4);
+                if (s_seed_n <= 0) {
+                    show_toast(zh ? "没有种子" : "No seeds", 1400);
+                } else {
+                    s_seed_plot = plot;
+                    set_ui_mode(PET_MODE_SEED);
+                    fill_mode_panel();
+                    refresh_stats_labels();
+                    return;
+                }
+            } else if (!s_eco.plots[plot].watered || s_eco.plots[plot].water_day != day_key) {
+                if (decay_pct(now, s_pet.last_fit_epoch, PET_STAMINA_FULL_SEC) < 5) {
+                    show_toast(i18n_pet_job_tired(), 1400);
+                } else if (pet_life_water(&s_eco, plot, day_key)) {
+                    drain_pct_epoch(&s_pet.last_fit_epoch, now, PET_STAMINA_FULL_SEC, 5);
+                    eco_save();
+                    app_prefs_pet_set(&s_pet);
+                    show_toast(i18n_pet_water(), 1200);
+                    s_farm_buff_ticks = 30;
+                } else {
+                    show_toast(zh ? "已经浇过" : "Already wet", 1000);
+                }
+            } else {
+                show_toast(zh ? "今日已浇,生长中" : "Growing...", 1200);
+            }
+        } else {
+            int pen = s_mode_sel - PET_FARM_PLOTS;
+            if (s_pending_animal && s_eco.pens[pen].animal == PET_ANIMAL_NONE) {
+                if (pet_life_place_animal(&s_eco, pen, s_pending_animal, now)) {
+                    s_pending_animal = 0;
+                    eco_save();
+                    show_toast(zh ? "安置好了" : "Placed!", 1400);
+                }
+            } else if (s_eco.pens[pen].ready) {
+                if (pet_life_collect_animal(&s_eco, pen, now)) {
+                    eco_save();
+                    show_toast(i18n_pet_collect(), 1400);
+                } else {
+                    show_toast(i18n_pet_wh_full(), 1400);
+                }
+            } else {
+                show_toast(zh ? "还没有产物" : "Nothing yet", 1200);
+            }
+        }
+        redraw_farm_map();
+        refresh_stats_labels();
+        return;
+    }
+    if (s_mode == PET_MODE_SHOP) {
+        const pet_shop_def_t *sh = pet_life_shop(s_mode_sel);
+        if (!sh) return;
+        if (s_pet.money < sh->price) {
+            show_toast(i18n_pet_no_money(), 1400);
+            return;
+        }
+        if (sh->kind == 0) {
+            if (!pet_life_wh_add(&s_eco, sh->ref, 1)) {
+                show_toast(i18n_pet_wh_full(), 1400);
+                return;
+            }
+        } else if (sh->kind == 1) {
+            s_pending_animal = sh->ref;
+            show_toast(zh ? "去农场安置" : "Place on farm", 1800);
+        } else if (sh->kind == 2) {
+            if (pet_life_recipe_unlocked(&s_eco, sh->ref)) {
+                show_toast(zh ? "已有菜谱" : "Owned", 1200);
+                return;
+            }
+            pet_life_recipe_unlock(&s_eco, sh->ref);
+        } else if (sh->kind == 3) {
+            s_eco.unlocked_sauce = 1;
+            pet_life_wh_add(&s_eco, PET_IT_SAUCE, 1);
+            pet_life_wh_add(&s_eco, PET_IT_OIL, 1);
+        }
+        s_pet.money -= sh->price;
+        eco_save();
+        app_prefs_pet_set(&s_pet);
+        show_toast(i18n_pet_buy(), 1400);
+        fill_mode_panel();
+        refresh_stats_labels();
+        return;
+    }
+    if (s_mode == PET_MODE_COOK) {
+        uint8_t rid = (uint8_t)s_mode_sel;
+        if (!pet_life_recipe_unlocked(&s_eco, rid)) {
+            show_toast(zh ? "菜谱未解锁" : "Locked", 1400);
+            return;
+        }
+        if (!pet_life_cook(&s_eco, rid)) {
+            show_toast(zh ? "缺材料" : "Need items", 1400);
+            return;
+        }
+        eco_save();
+        const pet_recipe_def_t *rc = pet_life_recipe(rid);
+        /* Offer instant eat: apply feed bump from dish */
+        if (rc) {
+            uint8_t dish = rc->out_id;
+            int feed = pet_life_dish_feed_pct(dish);
+            if (feed > 0 && now) {
+                /* keep one dish in warehouse; optional eat via warehouse.
+                   Here just toast cooked. */
+            }
+            char msg[40];
+            snprintf(msg, sizeof(msg), "%s!", pet_life_item_name(rc->out_id, zh));
+            show_toast(msg, 1800);
+        }
+        fill_mode_panel();
+        return;
+    }
+}
+
+
+static void set_detail_mode(bool on)
+{
+    if (on) {
+        set_ui_mode(PET_MODE_DETAIL);
+        refresh_detail_panel((uint32_t)board_time_get_epoch());
+    } else {
+        set_ui_mode(PET_MODE_HOME);
     }
 }
 
@@ -1129,13 +1886,19 @@ static void refresh_stats_labels(void)
 {
     char line[48];
 
-    if (s_detail_mode) {
+    if (s_mode == PET_MODE_DETAIL) {
         refresh_detail_panel((uint32_t)board_time_get_epoch());
+    } else if (mode_is_panel()) {
+        fill_mode_panel();
     }
 
     if (s_meta) {
-        if (s_detail_mode) {
+        if (s_mode == PET_MODE_DETAIL) {
             lv_label_set_text(s_meta, i18n_pet_act_detail());
+        } else if (s_mode == PET_MODE_FARM) {
+            lv_label_set_text(s_meta, farm_sel_status());
+        } else if (mode_is_panel()) {
+            lv_label_set_text(s_meta, act_name(s_act));
         } else if (s_is_away || pet_on_duty()) {
             if (pet_at_school()) {
                 lv_label_set_text(s_meta, i18n_pet_at_school());
@@ -1162,7 +1925,17 @@ static void refresh_stats_labels(void)
     }
 
     if (s_acts) {
-        snprintf(line, sizeof(line), "< %s >", act_name(s_act));
+        if (s_mode == PET_MODE_FISH) {
+            snprintf(line, sizeof(line), "< %s >", i18n_pet_hook());
+        } else if (s_mode == PET_MODE_FARM) {
+            snprintf(line, sizeof(line), "< %s >", lang_zh() ? "农场 L/R选格" : "Farm L/R tile");
+        } else if (mode_is_panel()) {
+            snprintf(line, sizeof(line), "L/R  B:%s  A", lang_zh() ? "确认" : "OK");
+        } else if (s_menu_g != PET_MG_ROOT) {
+            snprintf(line, sizeof(line), "<%s·%s>", menu_group_name(s_menu_g), menu_label());
+        } else {
+            snprintf(line, sizeof(line), "< %s >", menu_label());
+        }
         lv_label_set_text(s_acts, line);
     }
 
@@ -1180,7 +1953,7 @@ static void sync_daily_life(uint32_t now)
         return;
     }
     bool dirty = false;
-    bool weekday = (wday >= 1 && wday <= 5);
+    (void)wday;
 
     if (s_pet.meal_day != day_key) {
         s_pet.meal_day = day_key;
@@ -1252,40 +2025,18 @@ static void sync_daily_life(uint32_t now)
         }
     }
 
-    /* School / work duty windows. */
-    bool want_school = weekday && !pet_is_sleeping() && !pet_is_sick()
-        && (s_stage == APP_PET_STAGE_CHILD || s_stage == APP_PET_STAGE_TEEN)
-        && hm >= PET_SCHOOL_START_MIN && hm < PET_SCHOOL_END_MIN;
-    bool want_work = weekday && !pet_is_sleeping() && !pet_is_sick()
-        && s_stage == APP_PET_STAGE_ADULT
-        && hm >= PET_WORK_START_MIN && hm < PET_WORK_END_MIN;
-
-    if (want_school != pet_at_school()) {
-        pet_flag_set(APP_PET_FLAG_AT_SCHOOL, want_school);
-        if (want_school) {
-            s_is_away = true;
-            s_away_until_us = 0;
-            stop_bob_anim();
-        } else if (!want_work) {
-            s_is_away = false;
-            start_bob_anim();
-        }
-        dirty = true;
-    }
-    if (want_work != pet_at_work()) {
-        pet_flag_set(APP_PET_FLAG_AT_WORK, want_work);
-        if (want_work) {
-            s_is_away = true;
-            s_away_until_us = 0;
-            stop_bob_anim();
-        } else if (!want_school) {
+    /* Auto school/work schedule disabled — home/farm always reachable. */
+    if (pet_at_school() || pet_at_work()) {
+        pet_flag_set(APP_PET_FLAG_AT_SCHOOL, false);
+        pet_flag_set(APP_PET_FLAG_AT_WORK, false);
+        if (s_is_away && s_away_until_us == 0) {
             s_is_away = false;
             start_bob_anim();
         }
         dirty = true;
     }
 
-    /* Periodic drain / pay while on duty. */
+    /* Periodic drain / pay while on duty (manual job only). */
     if (pet_on_duty()) {
         if (s_pet.last_duty_epoch == 0) {
             s_pet.last_duty_epoch = now;
@@ -1311,6 +2062,18 @@ static void sync_daily_life(uint32_t now)
         }
     }
 
+    {
+        uint8_t day_key = 0;
+        int hm = 0;
+        if (local_hm(&hm, NULL, &day_key) && pet_life_farm_tick(&s_eco, now, day_key)) {
+            eco_save();
+            dirty = true;
+        }
+        pet_scenes_set_ambiance(hm / 60, (hm / 60 >= 14 && hm / 60 <= 16));
+    }
+    if (s_pending_animal && s_mode == PET_MODE_HOME) {
+        /* keep pending until placed on farm */
+    }
     if (dirty) {
         app_prefs_pet_set(&s_pet);
     }
@@ -1335,6 +2098,15 @@ static void recompute_state(void)
     s_clean_pct = decay_pct(now, s_pet.last_clean_epoch, PET_CLEAN_FULL_SEC);
     s_travel_pct = decay_pct(now, s_pet.last_travel_epoch, PET_TRAVEL_FULL_SEC);
 
+    sync_daily_life(now);
+
+    /* Refresh after duty / recess changes. */
+    s_pct[PET_STAT_HUNGER] = decay_pct(now, s_pet.last_feed_epoch, PET_HUNGER_FULL_SEC);
+    s_pct[PET_STAT_ENERGY] = decay_pct(now, s_pet.last_play_epoch, PET_ENERGY_FULL_SEC);
+    s_pct[PET_STAT_STAMINA] = decay_pct(now, s_pet.last_fit_epoch, PET_STAMINA_FULL_SEC);
+    s_clean_pct = decay_pct(now, s_pet.last_clean_epoch, PET_CLEAN_FULL_SEC);
+    s_travel_pct = decay_pct(now, s_pet.last_travel_epoch, PET_TRAVEL_FULL_SEC);
+
     /* Low food / stamina drag energy. */
     s_pct[PET_STAT_ENERGY] -= (100 - s_pct[PET_STAT_HUNGER]) / 5;
     s_pct[PET_STAT_ENERGY] -= (100 - s_pct[PET_STAT_STAMINA]) / 6;
@@ -1342,11 +2114,22 @@ static void recompute_state(void)
         s_pct[PET_STAT_ENERGY] = 0;
     }
 
-    int health = (s_pct[PET_STAT_HUNGER] * 26
-                  + s_pct[PET_STAT_ENERGY] * 22
-                  + s_pct[PET_STAT_STAMINA] * 22
-                  + s_clean_pct * 18
-                  + s_travel_pct * 12) / 100;
+    /* Health: hunger weighs heavily; starvation actively tanks health. */
+    int hunger = s_pct[PET_STAT_HUNGER];
+    int health = (hunger * 40
+                  + s_pct[PET_STAT_ENERGY] * 18
+                  + s_pct[PET_STAT_STAMINA] * 18
+                  + s_clean_pct * 14
+                  + s_travel_pct * 10) / 100;
+    if (hunger < 50) {
+        health -= (50 - hunger);
+    }
+    if (hunger < 25) {
+        health = health * 55 / 100;
+    }
+    if (hunger < 10 && health > 12) {
+        health = 12;
+    }
     if (pet_is_sick()) {
         health = health * 45 / 100;
         if (health > 35) {
@@ -1360,13 +2143,6 @@ static void recompute_state(void)
         health = 100;
     }
     s_pct[PET_STAT_HEALTH] = health;
-
-    sync_daily_life(now);
-    /* Refresh after duty drains. */
-    s_pct[PET_STAT_HUNGER] = decay_pct(now, s_pet.last_feed_epoch, PET_HUNGER_FULL_SEC);
-    s_pct[PET_STAT_ENERGY] = decay_pct(now, s_pet.last_play_epoch, PET_ENERGY_FULL_SEC);
-    s_pct[PET_STAT_STAMINA] = decay_pct(now, s_pet.last_fit_epoch, PET_STAMINA_FULL_SEC);
-    s_clean_pct = decay_pct(now, s_pet.last_clean_epoch, PET_CLEAN_FULL_SEC);
 
     update_care_flags(now);
 
@@ -1521,6 +2297,7 @@ static void destroy_ui(void)
     s_toast = NULL;
     s_detail = NULL;
     s_detail_mode = false;
+    s_mode = PET_MODE_HOME;
     memset(s_hud, 0, sizeof(s_hud));
     lv_obj_del_async(old);
     pet_scenes_deinit();
@@ -1585,7 +2362,7 @@ static void apply_act_bumps(const pet_act_def_t *def, uint32_t now)
 static void start_away(void)
 {
     if (pet_is_sick() || pet_wants_attention() || pet_is_sleeping()
-        || pet_on_duty() || s_detail_mode) {
+        || pet_on_duty() || s_mode != PET_MODE_HOME) {
         return;
     }
     uint32_t r = esp_random();
@@ -1714,6 +2491,37 @@ static void do_action(int act)
         return;
     }
 
+    if (def->id && strcmp(def->id, "fish") == 0) {
+        set_ui_mode(PET_MODE_RIVER);
+        refresh_stats_labels();
+        redraw_pet();
+        return;
+    }
+    if (def->id && strcmp(def->id, "warehouse") == 0) {
+        set_ui_mode(PET_MODE_WAREHOUSE);
+        refresh_stats_labels();
+        redraw_pet();
+        return;
+    }
+    if (def->id && strcmp(def->id, "farm") == 0) {
+        set_ui_mode(PET_MODE_FARM);
+        refresh_stats_labels();
+        redraw_pet();
+        return;
+    }
+    if (def->id && strcmp(def->id, "market") == 0) {
+        set_ui_mode(PET_MODE_SHOP);
+        refresh_stats_labels();
+        redraw_pet();
+        return;
+    }
+    if (def->id && strcmp(def->id, "cook") == 0) {
+        set_ui_mode(PET_MODE_COOK);
+        refresh_stats_labels();
+        redraw_pet();
+        return;
+    }
+
     if (def->is_lights) {
         do_lights_toggle(now);
         recompute_state();
@@ -1824,7 +2632,12 @@ void pet_page_build(void)
 static void pet_page_enter(void)
 {
     app_prefs_pet_get(&s_pet);
+    pet_life_eco_load(&s_eco);
+    s_mode = PET_MODE_HOME;
+    s_pending_animal = 0;
     s_act = 0;
+    s_menu_g = PET_MG_ROOT;
+    s_menu_i = 0;
     s_action_left = -1;
     s_action_idx = -1;
     clear_action_anim();
@@ -1834,7 +2647,7 @@ static void pet_page_enter(void)
     s_is_away = false;
     s_away_until_us = 0;
     s_detail_mode = false;
-    s_next_event_us = esp_timer_get_time() + 15000000LL; /* first outing chance ~15s */
+    s_next_event_us = 0;
     s_vis = PET_VIS_NORMAL;
     ensure_ui();
     lv_scr_load(s_scr);
@@ -1863,23 +2676,27 @@ static void pet_page_update(void)
             if (s_action_left < 0) {
                 clear_action_anim();
                 s_action_idx = -1;
-                start_bob_anim();
+                if (s_mode == PET_MODE_HOME) {
+                    start_bob_anim();
+                }
             }
         }
-        redraw_pet();
+        if (s_farm_buff_ticks > 0) {
+            s_farm_buff_ticks--;
+        }
+        if (s_mode == PET_MODE_FISH) {
+            tick_fish_minigame();
+        } else if (s_mode == PET_MODE_FARM) {
+            redraw_farm_map();
+        } else {
+            redraw_pet();
+        }
     }
 
     if (s_is_away && s_away_until_us > 0 && now_us >= s_away_until_us) {
         finish_away();
-    } else if (!s_is_away && !pet_on_duty() && !s_detail_mode
-               && s_action_left < 0 && now_us >= s_next_event_us) {
-        /* Random outing while free (not school/work/sleep). */
-        s_next_event_us = now_us + (int64_t)(18000 + (esp_random() % 22000)) * 1000;
-        if (!pet_is_sick() && !pet_wants_attention() && !pet_is_sleeping()
-            && (esp_random() % 100u) < 40u) {
-            start_away();
-        }
     }
+    /* Auto random outing disabled — travel only via menu. */
 
     if (now_us - s_last_stat_us >= 1000000LL) {
         s_last_stat_us = now_us;
@@ -1898,26 +2715,74 @@ static void pet_page_exit(void)
 void pet_page_on_key(uint32_t key)
 {
     if (key == LV_KEY_ESC) {
-        if (s_detail_mode) {
-            set_detail_mode(false);
+        if (s_mode != PET_MODE_HOME) {
+            if (s_mode == PET_MODE_FISH) {
+                set_ui_mode(PET_MODE_RIVER);
+            } else if (s_mode == PET_MODE_SEED) {
+                set_ui_mode(PET_MODE_FARM);
+            } else {
+                set_ui_mode(PET_MODE_HOME);
+            }
+            refresh_stats_labels();
+            redraw_pet();
+            return;
+        }
+        if (s_menu_g != PET_MG_ROOT) {
+            s_menu_g = PET_MG_ROOT;
+            s_menu_i = 0;
             refresh_stats_labels();
             return;
         }
         page_back();
         return;
     }
+    if (s_mode != PET_MODE_HOME && s_mode != PET_MODE_DETAIL) {
+        if (key == LV_KEY_LEFT || key == LV_KEY_RIGHT) {
+            int dir = (key == LV_KEY_LEFT) ? -1 : 1;
+            int maxn = 1;
+            if (s_mode == PET_MODE_RIVER) maxn = pet_life_river_count();
+            else if (s_mode == PET_MODE_WAREHOUSE) {
+                refresh_wh_list();
+                maxn = s_wh_n > 0 ? s_wh_n : 1;
+            } else if (s_mode == PET_MODE_FARM) maxn = PET_FARM_PLOTS + PET_FARM_PENS;
+            else if (s_mode == PET_MODE_SEED) maxn = s_seed_n > 0 ? s_seed_n : 1;
+            else if (s_mode == PET_MODE_SHOP) maxn = pet_life_shop_count();
+            else if (s_mode == PET_MODE_COOK) maxn = pet_life_recipe_count();
+            else if (s_mode == PET_MODE_FISH) maxn = 1;
+            if (maxn < 1) maxn = 1;
+            s_mode_sel = (s_mode_sel + dir + maxn) % maxn;
+            if (s_mode == PET_MODE_FARM) {
+                redraw_farm_map();
+            } else {
+                fill_mode_panel();
+            }
+            refresh_stats_labels();
+            return;
+        }
+        if (key == LV_KEY_ENTER) {
+            mode_enter_action();
+            return;
+        }
+        return;
+    }
     if (key == LV_KEY_LEFT) {
-        s_act = (s_act + PET_ACT_UI_COUNT - 1) % PET_ACT_UI_COUNT;
+        int n = menu_count();
+        if (n > 0) {
+            s_menu_i = (s_menu_i + n - 1) % n;
+        }
         refresh_stats_labels();
         return;
     }
     if (key == LV_KEY_RIGHT) {
-        s_act = (s_act + 1) % PET_ACT_UI_COUNT;
+        int n = menu_count();
+        if (n > 0) {
+            s_menu_i = (s_menu_i + 1) % n;
+        }
         refresh_stats_labels();
         return;
     }
     if (key == LV_KEY_ENTER) {
-        do_action(s_act);
+        menu_enter_item();
     }
 }
 

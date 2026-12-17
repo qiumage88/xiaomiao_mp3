@@ -222,6 +222,49 @@ typedef struct {
 void app_prefs_pet_get(app_pet_state_t *out);
 void app_prefs_pet_set(const app_pet_state_t *in);
 
+/** Pet economy — warehouse, farm plots/pens, recipes (magic PETE). */
+#define APP_PET_ECO_MAGIC   0x50455445u
+#define APP_PET_WH_SLOTS    24
+#define APP_PET_FARM_PLOTS  6
+#define APP_PET_FARM_PENS   2
+#define APP_PET_RECIPE_BYTES 2
+
+typedef struct {
+    uint8_t id;
+    uint8_t count;
+    uint8_t quality; /* 0 normal, 1 silver, 2 gold (fish etc.) */
+    uint8_t pad;
+} app_pet_wh_slot_t;
+
+typedef struct {
+    uint8_t crop_seed;
+    uint8_t stage;
+    uint8_t watered;       /* 1 = watered today / ready to grow */
+    uint8_t water_day;     /* day_key when last watered */
+    uint32_t plant_epoch;
+    uint32_t grow_accum;   /* seconds of watered growth applied */
+} app_pet_plot_t;
+
+typedef struct {
+    uint8_t animal;
+    uint8_t ready;
+    uint32_t last_epoch;
+} app_pet_pen_t;
+
+typedef struct {
+    uint32_t magic;
+    app_pet_wh_slot_t slots[APP_PET_WH_SLOTS];
+    uint8_t recipe_bits[APP_PET_RECIPE_BYTES];
+    app_pet_plot_t plots[APP_PET_FARM_PLOTS];
+    app_pet_pen_t pens[APP_PET_FARM_PENS];
+    uint8_t river_sel;
+    uint8_t unlocked_sauce;
+    uint8_t reserved[6];
+} app_pet_eco_t;
+
+void app_prefs_pet_eco_get(app_pet_eco_t *out);
+void app_prefs_pet_eco_set(const app_pet_eco_t *in);
+
 /** Selected SoundFont basename under /sdcard/soundfonts (e.g. "GeneralUser.sf2"). Empty = first .sf2. */
 #define APP_MIDI_SF2_NAME_MAX 64
 void app_prefs_midi_get_sf2(char *out, size_t out_len);

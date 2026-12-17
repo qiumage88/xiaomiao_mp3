@@ -667,6 +667,37 @@ void app_prefs_pet_set(const app_pet_state_t *in)
     nvs_close(h);
 }
 
+void app_prefs_pet_eco_get(app_pet_eco_t *out)
+{
+    if (!out) {
+        return;
+    }
+    memset(out, 0, sizeof(*out));
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    size_t len = sizeof(*out);
+    if (nvs_get_blob(h, "pet_eco", out, &len) != ESP_OK || out->magic != APP_PET_ECO_MAGIC) {
+        memset(out, 0, sizeof(*out));
+    }
+    nvs_close(h);
+}
+
+void app_prefs_pet_eco_set(const app_pet_eco_t *in)
+{
+    if (!in) {
+        return;
+    }
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_blob(h, "pet_eco", in, sizeof(*in));
+    nvs_commit(h);
+    nvs_close(h);
+}
+
 void app_prefs_midi_get_sf2(char *out, size_t out_len)
 {
     if (!out || out_len == 0) {
