@@ -20,6 +20,7 @@ extern "C" {
 #define PET_RIVER_COUNT    4
 #define PET_RECIPE_MAX     12
 #define PET_SHOP_MAX       20
+#define PET_CROP_STAGE_MAX  6
 
 typedef app_pet_wh_slot_t pet_wh_slot_t;
 typedef app_pet_plot_t    pet_plot_t;

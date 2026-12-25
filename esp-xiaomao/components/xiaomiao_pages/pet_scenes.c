@@ -386,41 +386,53 @@ static void farm_draw_crop(int cx, int cy, uint8_t seed, uint8_t stage, int fram
     }
 }
 
-static void farm_draw_plot(int x, int y, int w, int h, uint8_t seed, uint8_t stage,
-                           uint8_t watered, bool selected, int frame)
+static void farm_draw_soil_cell(int x, int y, uint8_t watered)
 {
-    /* outer thick wood frame, inner dirt fill (QQ flat look) */
-    fill(x, y, w, h, C(0x6D3F1B));
-    fill(x + 2, y + 2, w - 4, h - 4, C(0x8D5A2B));
-    fill(x + 3, y + 3, w - 6, h - 6, watered ? C(0x8A5A32) : C(0xC8905A));
-    /* lighter inner highlight */
-    fill(x + 4, y + 4, w - 8, 2, watered ? C(0x9C6A3E) : C(0xDEA96E));
-    /* dirt rows */
-    for (int ry = y + 6; ry < y + h - 4; ry += 6) {
-        hline(x + 4, ry, w - 8, watered ? C(0x7A4C28) : C(0xB57B45));
+    pet_sv_blit(s_pix, SC_W, SC_H, x, y, watered ? PET_SV_DIRT_WET : PET_SV_DIRT_DRY);
+}
+
+static void farm_draw_crop_on_tile(int x, int y, uint8_t seed, uint8_t stage, int frame)
+{
+    if (stage == 0 || seed == 0) {
+        return;
     }
-    int cx = x + w / 2 - 8;
-    int cy = y + h / 2 - 8;
-    if (stage > 0 && seed) {
-        pet_sv_id_t crop = pet_sv_crop_sprite(seed, stage);
-        pet_sv_blit(s_pix, SC_W, SC_H, cx, cy, crop);
-        if (stage >= 3 && (frame / 4) % 2 == 0) {
-            pet_sv_blit(s_pix, SC_W, SC_H, x + w - 16, y + 2, PET_SV_STAR);
-            pet_sv_blit(s_pix, SC_W, SC_H, x + 2, y + 2, PET_SV_STAR);
-        }
-    } else {
-        /* empty plot: big flat plus */
-        fill(x + w / 2 - 1, y + 6, 3, h - 12, C(0xFFF3C4));
-        fill(x + 6, y + h / 2 - 1, w - 12, 3, C(0xFFF3C4));
-        fill(x + w / 2, y + 7, 1, h - 14, C(0x8D5A2B));
-        fill(x + 7, y + h / 2, w - 14, 1, C(0x8D5A2B));
+    /* 16x32 sprite, bottom-aligned to the 16x16 soil so it overlaps the tile above. */
+    pet_sv_id_t crop = pet_sv_crop_sprite(seed, stage);
+    pet_sv_blit(s_pix, SC_W, SC_H, x, y - 16, crop);
+    if (stage >= 6 && (frame / 4) % 2 == 0) {
+        pet_sv_blit(s_pix, SC_W, SC_H, x + 8, y - 16, PET_SV_STAR);
     }
-    if (selected) {
-        lv_color_t c = ((frame / 3) % 2 == 0) ? C(0xFFCA28) : C(0xFFF176);
-        rect_outline(x - 2, y - 2, w + 4, h + 4, c);
-        rect_outline(x - 1, y - 1, w + 2, h + 2, c);
-        rect_outline(x, y, w, h, c);
+}
+
+static void farm_draw_plot_sel(int x, int y, uint8_t stage, bool selected, int frame)
+{
+    if (!selected) {
+        return;
     }
+    /* Cursor stays on the soil. Mouse while growing; hand only when ripe. */
+    int bob = (frame / 4) % 2;
+    pet_sv_id_t cur = (stage >= 6) ? PET_SV_HAND : PET_SV_MOUSE;
+    pet_sv_blit(s_pix, SC_W, SC_H, x, y - bob, cur);
+}
+
+static void farm_draw_planter(int x, int y, int w, int h)
+{
+    /* wooden raised bed like the reference plot */
+    fill(x, y, w, h, C(0x8D5A2B));
+    fill(x + 1, y + 1, w - 2, h - 2, C(0xA56B35));
+    /* plank grain */
+    for (int i = 0; i < w; i += 8) {
+        vline(x + i, y, 5, C(0x6D3F1B));
+        vline(x + i, y + h - 5, 5, C(0x6D3F1B));
+    }
+    for (int i = 0; i < h; i += 8) {
+        hline(x, y + i, 5, C(0x6D3F1B));
+        hline(x + w - 5, y + i, 5, C(0x6D3F1B));
+    }
+    fill(x + 5, y + 5, w - 10, h - 10, C(0xC4A06A));
+    fill(x + 5, y + 5, w - 10, 2, C(0xD4B483));
+    rect_outline(x, y, w, h, C(0x5D4037));
+    rect_outline(x + 4, y + 4, w - 8, h - 8, C(0x6D3F1B));
 }
 
 static void farm_draw_chicken(int x, int y, int frame)
@@ -492,7 +504,7 @@ static void scene_farm_view(const pet_farm_view_t *view, int frame)
 {
     int cloud = (frame / 5) % 40;
     bool ranch = view && view->ranch;
-    bool in_ranch = ranch || (view && view->sel >= 6);
+    bool in_ranch = ranch || (view && view->sel >= PET_FARM_VIEW_PLOTS);
 
     /* bright QQ sky: flat blue + sun + clouds */
     fill(0, 0, SC_W, 22, C(0x4FC3F7));
@@ -539,66 +551,51 @@ static void scene_farm_view(const pet_farm_view_t *view, int frame)
     disc(50, 42, 2, C(0xE53935));
     disc(55, 44, 2, C(0xE53935));
 
-    /* two ranch pens flanking the house */
-    int pen_w = 34, pen_h = 26;
-    farm_draw_pen(4, 30, pen_w, pen_h,
-                  view ? view->pen_animal[0] : 0,
-                  view ? view->pen_ready[0] : 0,
-                  in_ranch && view && view->sel == 6, frame);
-    farm_draw_pen(122, 30, pen_w, pen_h,
-                  view ? view->pen_animal[1] : 0,
-                  view ? view->pen_ready[1] : 0,
-                  in_ranch && view && view->sel == 7, frame);
-
-    /* ---- farm bottom: 2x3 big crop plots with wood frame ---- */
-    fill(4, 62, 152, 50, C(0x6D3F1B));
-    fill(6, 64, 148, 46, C(0x8D5A2B));
-    fill(8, 66, 144, 42, C(0xC8905A));
-    fill(8, 66, 144, 42, C(0xB57B45));
-    fill(8, 66, 144, 3, C(0xDEA96E));
-    /* divider strip label gap */
-    fill(8, 64, 144, 2, C(0x8D5A2B));
-
-    const int pw = 46, ph = 20;
-    for (int i = 0; i < 6; i++) {
-        int col = i % 3;
-        int row = i / 3;
-        int px0 = 10 + col * (pw + 1);
-        int py0 = 67 + row * (ph + 1);
-        uint8_t st = view ? view->plot_stage[i] : 0;
-        uint8_t sd = view ? view->plot_seed[i] : 0;
-        uint8_t wt = view ? view->plot_watered[i] : 0;
-        farm_draw_plot(px0, py0, pw, ph, sd, st, wt,
-                       !in_ranch && view && view->sel == i, frame);
-    }
-
-    /* bottom tool bar: rounded wood strip */
-    fill(2, 112, 156, 14, C(0x6D3F1B));
-    fill(4, 114, 152, 10, C(0x8D5A2B));
-    fill(5, 115, 150, 8, C(0xB57B45));
-    /* tool icons left */
-    pet_sv_blit(s_pix, SC_W, SC_H, 10, 114, PET_SV_TOOL_CAN);
-    pet_sv_blit(s_pix, SC_W, SC_H, 30, 114, PET_SV_TOOL_HOE);
-    pet_sv_blit(s_pix, SC_W, SC_H, 50, 114, PET_SV_IT_SEED_WHEAT);
-    /* mode chip right: farm (crop) / ranch (animal) */
-    if (!in_ranch) {
-        fill(122, 114, 32, 10, C(0xFFF3C4));
-        rect_outline(122, 114, 32, 10, C(0x6D3F1B));
-        pet_sv_blit(s_pix, SC_W, SC_H, 124, 113, PET_SV_CROP_WHEAT_2);
-        pet_sv_blit(s_pix, SC_W, SC_H, 138, 113, PET_SV_CROP_TOMATO_2);
+    if (in_ranch) {
+        /* ranch pens flanking the house */
+        int pen_w = 44, pen_h = 36;
+        farm_draw_pen(8, 70, pen_w, pen_h,
+                      view ? view->pen_animal[0] : 0,
+                      view ? view->pen_ready[0] : 0,
+                      view && view->sel == PET_FARM_VIEW_PLOTS, frame);
+        farm_draw_pen(108, 70, pen_w, pen_h,
+                      view ? view->pen_animal[1] : 0,
+                      view ? view->pen_ready[1] : 0,
+                      view && view->sel == PET_FARM_VIEW_PLOTS + 1, frame);
     } else {
-        fill(122, 114, 32, 10, C(0xFFF3C4));
-        rect_outline(122, 114, 32, 10, C(0x6D3F1B));
-        pet_sv_blit(s_pix, SC_W, SC_H, 124, 113, PET_SV_CHICKEN);
-        pet_sv_blit(s_pix, SC_W, SC_H, 138, 113, PET_SV_COW);
-    }
-    /* hint underline under tool for selected plot */
-    if (!in_ranch && view && view->sel >= 0 && view->sel < 6) {
-        int st = view->plot_stage[view->sel];
-        pet_sv_id_t tool = (st == 0) ? PET_SV_TOOL_HOE
-            : (st >= 3 ? PET_SV_IT_SEED_WHEAT : PET_SV_TOOL_CAN);
-        hline(66, 116, 16, C(0xFFCA28));
-        pet_sv_blit(s_pix, SC_W, SC_H, 66, 112, tool);
+        /* 3x5 field of 16x16 soil; 16x32 crops overlap the tile above. */
+        const int frame_pad = 6;
+        const int crop_over = 16;
+        const int field_w = PET_FARM_VIEW_COLS * 16;
+        const int field_h = PET_FARM_VIEW_ROWS * 16;
+        const int box_w = field_w + frame_pad * 2;
+        const int box_h = field_h + frame_pad * 2 + crop_over;
+        const int box_x = (SC_W - box_w) / 2;
+        const int box_y = 22;
+        farm_draw_planter(box_x, box_y, box_w, box_h);
+        int soil_x = box_x + frame_pad;
+        int soil_y = box_y + frame_pad + crop_over;
+        for (int i = 0; i < PET_FARM_VIEW_PLOTS; i++) {
+            int col = i % PET_FARM_VIEW_COLS;
+            int row = i / PET_FARM_VIEW_COLS;
+            farm_draw_soil_cell(soil_x + col * 16, soil_y + row * 16,
+                                view ? view->plot_watered[i] : 0);
+        }
+        /* Draw crops back-to-front so lower rows cover the row above. */
+        for (int row = 0; row < PET_FARM_VIEW_ROWS; row++) {
+            for (int col = 0; col < PET_FARM_VIEW_COLS; col++) {
+                int i = row * PET_FARM_VIEW_COLS + col;
+                uint8_t st = view ? view->plot_stage[i] : 0;
+                uint8_t sd = view ? view->plot_seed[i] : 0;
+                farm_draw_crop_on_tile(soil_x + col * 16, soil_y + row * 16, sd, st, frame);
+            }
+        }
+        if (view && view->sel >= 0 && view->sel < PET_FARM_VIEW_PLOTS) {
+            int col = view->sel % PET_FARM_VIEW_COLS;
+            int row = view->sel / PET_FARM_VIEW_COLS;
+            uint8_t st = view->plot_stage[view->sel];
+            farm_draw_plot_sel(soil_x + col * 16, soil_y + row * 16, st, true, frame);
+        }
     }
 
     /* coin + money top-left */

@@ -291,6 +291,11 @@ static uint8_t s_seed_list[4];
 static int s_seed_n;
 static int s_seed_plot;
 static int s_farm_buff_ticks;
+static bool s_qty_pick;
+static bool s_qty_sell;
+static int s_qty;
+static int s_qty_max;
+static uint8_t s_qty_slot;
 
 static uint16_t s_anim_tick;
 static int16_t s_action_left; /* anim ticks of one-shot action; <0 = idle */
@@ -317,6 +322,9 @@ static void menu_enter_item(void);
 static int menu_count(void);
 static void fill_mode_panel(void);
 static void redraw_farm_map(void);
+static void qty_cancel(void);
+static void qty_confirm(void);
+static void qty_adjust(int dir);
 static const char *farm_sel_status(void);
 static void refresh_detail_panel(uint32_t now);
 
@@ -1320,8 +1328,172 @@ static void refresh_wh_list(void)
     }
 }
 
+static int wh_space_for(uint8_t id)
+{
+    int space = 0;
+    for (int i = 0; i < PET_WH_SLOTS; i++) {
+        if (s_eco.slots[i].id == id && s_eco.slots[i].quality == 0
+            && s_eco.slots[i].count > 0 && s_eco.slots[i].count < 99) {
+            space += 99 - s_eco.slots[i].count;
+        } else if (s_eco.slots[i].id == PET_IT_NONE || s_eco.slots[i].count == 0) {
+            space += 99;
+        }
+    }
+    return space;
+}
+
+static bool wh_take_slot(uint8_t slot, uint8_t n)
+{
+    if (slot >= PET_WH_SLOTS || n == 0) {
+        return false;
+    }
+    pet_wh_slot_t *sl = &s_eco.slots[slot];
+    if (sl->id == PET_IT_NONE || sl->count < n) {
+        return false;
+    }
+    sl->count = (uint8_t)(sl->count - n);
+    if (sl->count == 0) {
+        sl->id = PET_IT_NONE;
+        sl->quality = 0;
+    }
+    return true;
+}
+
+static void qty_cancel(void)
+{
+    s_qty_pick = false;
+    s_qty = 1;
+    fill_mode_panel();
+    refresh_stats_labels();
+}
+
+static void qty_adjust(int dir)
+{
+    if (!s_qty_pick || s_qty_max < 1) {
+        return;
+    }
+    s_qty += dir;
+    if (s_qty < 1) {
+        s_qty = 1;
+    }
+    if (s_qty > s_qty_max) {
+        s_qty = s_qty_max;
+    }
+    fill_mode_panel();
+    refresh_stats_labels();
+}
+
+static bool qty_begin_buy(void)
+{
+    const pet_shop_def_t *sh = pet_life_shop(s_mode_sel);
+    if (!sh || sh->kind != 0 || sh->price <= 0) {
+        return false;
+    }
+    int by_money = s_pet.money / sh->price;
+    int by_space = wh_space_for(sh->ref);
+    int maxn = by_money < by_space ? by_money : by_space;
+    if (maxn > 99) {
+        maxn = 99;
+    }
+    if (by_money < 1) {
+        show_toast(i18n_pet_no_money(), 1400);
+        return true;
+    }
+    if (by_space < 1 || maxn < 1) {
+        show_toast(i18n_pet_wh_full(), 1400);
+        return true;
+    }
+    s_qty_pick = true;
+    s_qty_sell = false;
+    s_qty = 1;
+    s_qty_max = maxn;
+    fill_mode_panel();
+    refresh_stats_labels();
+    return true;
+}
+
+static bool qty_begin_sell(void)
+{
+    bool zh = lang_zh();
+    refresh_wh_list();
+    if (s_wh_n <= 0) {
+        show_toast(zh ? "仓库是空的" : "Empty", 1200);
+        return true;
+    }
+    uint8_t si = s_wh_idx[s_mode_sel];
+    const pet_item_def_t *it = pet_life_item(s_eco.slots[si].id);
+    if (it && it->kind == PET_KIND_DISH) {
+        return false;
+    }
+    int maxn = s_eco.slots[si].count;
+    if (maxn < 1) {
+        return true;
+    }
+    s_qty_pick = true;
+    s_qty_sell = true;
+    s_qty_slot = si;
+    s_qty = 1;
+    s_qty_max = maxn;
+    fill_mode_panel();
+    refresh_stats_labels();
+    return true;
+}
+
+static void qty_confirm(void)
+{
+    bool zh = lang_zh();
+    if (!s_qty_pick || s_qty < 1) {
+        return;
+    }
+    if (!s_qty_sell) {
+        const pet_shop_def_t *sh = pet_life_shop(s_mode_sel);
+        if (!sh || sh->kind != 0) {
+            qty_cancel();
+            return;
+        }
+        int cost = (int)sh->price * s_qty;
+        if (s_pet.money < cost) {
+            show_toast(i18n_pet_no_money(), 1400);
+            return;
+        }
+        if (!pet_life_wh_add(&s_eco, sh->ref, (uint8_t)s_qty)) {
+            show_toast(i18n_pet_wh_full(), 1400);
+            return;
+        }
+        s_pet.money -= cost;
+        eco_save();
+        app_prefs_pet_set(&s_pet);
+        char msg[40];
+        snprintf(msg, sizeof(msg), "%s x%d -$%d", i18n_pet_buy(), s_qty, cost);
+        s_qty_pick = false;
+        show_toast(msg, 1400);
+        fill_mode_panel();
+        refresh_stats_labels();
+        return;
+    }
+    uint8_t id = s_eco.slots[s_qty_slot].id;
+    uint8_t q = s_eco.slots[s_qty_slot].quality;
+    int price = pet_life_item_sell_price(id, q);
+    if (!wh_take_slot(s_qty_slot, (uint8_t)s_qty)) {
+        qty_cancel();
+        return;
+    }
+    int gain = price * s_qty;
+    s_pet.money += gain;
+    eco_save();
+    app_prefs_pet_set(&s_pet);
+    char msg[40];
+    snprintf(msg, sizeof(msg), "%s x%d +$%d", zh ? "卖出" : "Sold", s_qty, gain);
+    s_qty_pick = false;
+    refresh_wh_list();
+    show_toast(msg, 1400);
+    fill_mode_panel();
+    refresh_stats_labels();
+}
+
 static void set_ui_mode(pet_ui_mode_t mode)
 {
+    s_qty_pick = false;
     s_mode = mode;
     s_detail_mode = (mode == PET_MODE_DETAIL);
     s_mode_sel = 0;
@@ -1364,6 +1536,14 @@ static void set_ui_mode(pet_ui_mode_t mode)
             }
         } else {
             lv_obj_add_flag(s_detail, LV_OBJ_FLAG_HIDDEN);
+            if (s_meta) {
+                lv_obj_clear_flag(s_meta, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_pos(s_meta, 4, PET_META_Y);
+                lv_obj_set_width(s_meta, 152);
+            }
+            if (s_acts) {
+                lv_obj_clear_flag(s_acts, LV_OBJ_FLAG_HIDDEN);
+            }
             if (s_canvas) {
                 lv_obj_clear_flag(s_canvas, LV_OBJ_FLAG_HIDDEN);
             }
@@ -1388,6 +1568,30 @@ static void fill_mode_panel(void)
     char line[256];
     bool zh = lang_zh();
     if (!s_detail) {
+        return;
+    }
+    if (s_qty_pick) {
+        const char *name = "?";
+        int unit = 0;
+        if (!s_qty_sell) {
+            const pet_shop_def_t *sh = pet_life_shop(s_mode_sel);
+            if (sh) {
+                name = zh ? sh->name_zh : sh->name_en;
+                unit = sh->price;
+            }
+        } else if (s_qty_slot < PET_WH_SLOTS) {
+            name = pet_life_item_name(s_eco.slots[s_qty_slot].id, zh);
+            unit = pet_life_item_sell_price(s_eco.slots[s_qty_slot].id,
+                                            s_eco.slots[s_qty_slot].quality);
+        }
+        snprintf(line, sizeof(line), "%s %s\n%s %d/%d\n%s $%d\nU/D  B:%s  A:%s",
+                 s_qty_sell ? (zh ? "卖出" : "Sell") : (zh ? "购买" : "Buy"),
+                 name,
+                 zh ? "数量" : "Qty", s_qty, s_qty_max,
+                 zh ? "合计" : "Total", unit * s_qty,
+                 zh ? "确认" : "OK",
+                 zh ? "取消" : "Back");
+        lv_label_set_text(s_detail, line);
         return;
     }
     if (s_mode == PET_MODE_RIVER) {
@@ -1512,6 +1716,18 @@ static void redraw_farm_map(void)
     if (s_buff_canvas) {
         lv_obj_add_flag(s_buff_canvas, LV_OBJ_FLAG_HIDDEN);
     }
+    if (s_meta) {
+        lv_obj_clear_flag(s_meta, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_pos(s_meta, 2, 114);
+        lv_obj_set_width(s_meta, 156);
+        lv_obj_set_style_text_color(s_meta, ui_color(0x3E2723), 0);
+        lv_obj_set_style_bg_color(s_meta, ui_color(0xFFF8E1), 0);
+        lv_obj_set_style_bg_opa(s_meta, LV_OPA_80, 0);
+        lv_label_set_text(s_meta, farm_sel_status());
+    }
+    if (s_acts) {
+        lv_obj_add_flag(s_acts, LV_OBJ_FLAG_HIDDEN);
+    }
     /* Full-bleed farm map: hide care HUD icons. */
     for (int i = 0; i < PET_STAT_COUNT; i++) {
         if (s_hud[i].icon) {
@@ -1526,17 +1742,27 @@ static const char *farm_sel_status(void)
     bool zh = lang_zh();
     if (s_mode_sel < PET_FARM_PLOTS) {
         const pet_plot_t *p = &s_eco.plots[s_mode_sel];
-        const char *st = zh ? "空地" : "Empty";
-        if (p->stage == 1) st = zh ? "发芽" : "Sprout";
-        else if (p->stage == 2) st = zh ? "生长" : "Growing";
-        else if (p->stage >= 3) st = zh ? "成熟!" : "Ripe!";
-        const char *crop = p->crop_seed ? pet_life_item_name(p->crop_seed, zh) : (zh ? "田块" : "Plot");
-        const char *wet = (!p->crop_seed) ? "-" : (p->watered ? (zh ? "湿" : "Wet") : (zh ? "干" : "Dry"));
-        const char *act = (p->stage >= 3) ? i18n_pet_harvest()
-            : (p->stage == 0 ? i18n_pet_plant()
-               : (p->watered ? (zh ? "已浇" : "OK") : i18n_pet_water()));
-        snprintf(buf, sizeof(buf), "%s%d %s %s %s|B:%s",
-                 zh ? "田" : "P", s_mode_sel + 1, crop, st, wet, act);
+        if (p->crop_seed == 0 || p->stage == 0) {
+            snprintf(buf, sizeof(buf), "%s  %s",
+                     zh ? "空地" : "Empty",
+                     zh ? "按B种植" : "B plant");
+        } else {
+            uint8_t crop_id = pet_life_seed_to_crop(p->crop_seed);
+            const char *crop = pet_life_item_name(crop_id, zh);
+            if (p->stage >= PET_CROP_STAGE_MAX) {
+                snprintf(buf, sizeof(buf), "%s  %s%d  %s",
+                         crop, zh ? "阶段" : "St", (int)p->stage,
+                         zh ? "已成熟" : "Ripe");
+            } else {
+                uint32_t need = pet_life_grow_sec(p->crop_seed);
+                uint32_t left = (p->grow_accum >= need) ? 0 : (need - p->grow_accum);
+                snprintf(buf, sizeof(buf), "%s  %s%d  %s %lu:%02lu",
+                         crop, zh ? "阶段" : "St", (int)p->stage,
+                         zh ? "成熟" : "Ripe",
+                         (unsigned long)(left / 60),
+                         (unsigned long)(left % 60));
+            }
+        }
     } else {
         int pen = s_mode_sel - PET_FARM_PLOTS;
         const pet_pen_t *p = &s_eco.pens[pen];
@@ -1668,6 +1894,9 @@ static void mode_enter_action(void)
         return;
     }
     if (s_mode == PET_MODE_WAREHOUSE) {
+        if (qty_begin_sell()) {
+            return;
+        }
         refresh_wh_list();
         if (s_wh_n <= 0) {
             show_toast(zh ? "仓库是空的" : "Empty", 1200);
@@ -1703,19 +1932,6 @@ static void mode_enter_action(void)
             refresh_stats_labels();
             return;
         }
-        uint8_t q = s_eco.slots[si].quality;
-        int price = pet_life_item_sell_price(id, q);
-        if (!pet_life_wh_take(&s_eco, id, 1)) {
-            return;
-        }
-        s_pet.money += price;
-        eco_save();
-        app_prefs_pet_set(&s_pet);
-        char msg[40];
-        snprintf(msg, sizeof(msg), "+$%d", price);
-        show_toast(msg, 1400);
-        fill_mode_panel();
-        refresh_stats_labels();
         return;
     }
     if (s_mode == PET_MODE_SEED) {
@@ -1752,7 +1968,7 @@ static void mode_enter_action(void)
             uint8_t day_key = 0;
             int hm = 0;
             local_hm(&hm, NULL, &day_key);
-            if (s_eco.plots[plot].stage >= 3) {
+            if (s_eco.plots[plot].stage >= PET_CROP_STAGE_MAX) {
                 if (pet_life_harvest(&s_eco, plot)) {
                     eco_save();
                     show_toast(i18n_pet_harvest(), 1400);
@@ -1811,16 +2027,15 @@ static void mode_enter_action(void)
     if (s_mode == PET_MODE_SHOP) {
         const pet_shop_def_t *sh = pet_life_shop(s_mode_sel);
         if (!sh) return;
+        if (sh->kind == 0) {
+            qty_begin_buy();
+            return;
+        }
         if (s_pet.money < sh->price) {
             show_toast(i18n_pet_no_money(), 1400);
             return;
         }
-        if (sh->kind == 0) {
-            if (!pet_life_wh_add(&s_eco, sh->ref, 1)) {
-                show_toast(i18n_pet_wh_full(), 1400);
-                return;
-            }
-        } else if (sh->kind == 1) {
+        if (sh->kind == 1) {
             s_pending_animal = sh->ref;
             show_toast(zh ? "去农场安置" : "Place on farm", 1800);
         } else if (sh->kind == 2) {
@@ -1929,6 +2144,10 @@ static void refresh_stats_labels(void)
             snprintf(line, sizeof(line), "< %s >", i18n_pet_hook());
         } else if (s_mode == PET_MODE_FARM) {
             snprintf(line, sizeof(line), "< %s >", lang_zh() ? "农场 L/R选格" : "Farm L/R tile");
+        } else if (s_qty_pick) {
+            snprintf(line, sizeof(line), "U/D  B:%s  A:%s",
+                     lang_zh() ? "确认" : "OK",
+                     lang_zh() ? "取消" : "Back");
         } else if (mode_is_panel()) {
             snprintf(line, sizeof(line), "L/R  B:%s  A", lang_zh() ? "确认" : "OK");
         } else if (s_menu_g != PET_MG_ROOT) {
@@ -2298,6 +2517,7 @@ static void destroy_ui(void)
     s_detail = NULL;
     s_detail_mode = false;
     s_mode = PET_MODE_HOME;
+    s_qty_pick = false;
     memset(s_hud, 0, sizeof(s_hud));
     lv_obj_del_async(old);
     pet_scenes_deinit();
@@ -2634,6 +2854,7 @@ static void pet_page_enter(void)
     app_prefs_pet_get(&s_pet);
     pet_life_eco_load(&s_eco);
     s_mode = PET_MODE_HOME;
+    s_qty_pick = false;
     s_pending_animal = 0;
     s_act = 0;
     s_menu_g = PET_MG_ROOT;
@@ -2715,6 +2936,10 @@ static void pet_page_exit(void)
 void pet_page_on_key(uint32_t key)
 {
     if (key == LV_KEY_ESC) {
+        if (s_qty_pick) {
+            qty_cancel();
+            return;
+        }
         if (s_mode != PET_MODE_HOME) {
             if (s_mode == PET_MODE_FISH) {
                 set_ui_mode(PET_MODE_RIVER);
@@ -2734,6 +2959,21 @@ void pet_page_on_key(uint32_t key)
             return;
         }
         page_back();
+        return;
+    }
+    if (s_qty_pick) {
+        if (key == LV_KEY_UP) {
+            qty_adjust(1);
+            return;
+        }
+        if (key == LV_KEY_DOWN) {
+            qty_adjust(-1);
+            return;
+        }
+        if (key == LV_KEY_ENTER) {
+            qty_confirm();
+            return;
+        }
         return;
     }
     if (s_mode != PET_MODE_HOME && s_mode != PET_MODE_DETAIL) {

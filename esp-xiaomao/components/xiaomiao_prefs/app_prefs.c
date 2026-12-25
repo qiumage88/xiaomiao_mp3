@@ -667,6 +667,20 @@ void app_prefs_pet_set(const app_pet_state_t *in)
     nvs_close(h);
 }
 
+/* Legacy 6-plot eco blob (before 3x5 farm). */
+#define APP_PET_FARM_PLOTS_V1  6
+
+typedef struct {
+    uint32_t magic;
+    app_pet_wh_slot_t slots[APP_PET_WH_SLOTS];
+    uint8_t recipe_bits[APP_PET_RECIPE_BYTES];
+    app_pet_plot_t plots[APP_PET_FARM_PLOTS_V1];
+    app_pet_pen_t pens[APP_PET_FARM_PENS];
+    uint8_t river_sel;
+    uint8_t unlocked_sauce;
+    uint8_t reserved[6];
+} app_pet_eco_v1_t;
+
 void app_prefs_pet_eco_get(app_pet_eco_t *out)
 {
     if (!out) {
@@ -677,9 +691,30 @@ void app_prefs_pet_eco_get(app_pet_eco_t *out)
     if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) {
         return;
     }
-    size_t len = sizeof(*out);
-    if (nvs_get_blob(h, "pet_eco", out, &len) != ESP_OK || out->magic != APP_PET_ECO_MAGIC) {
-        memset(out, 0, sizeof(*out));
+    size_t len = 0;
+    if (nvs_get_blob(h, "pet_eco", NULL, &len) != ESP_OK || len == 0) {
+        nvs_close(h);
+        return;
+    }
+    if (len == sizeof(*out)) {
+        size_t n = sizeof(*out);
+        if (nvs_get_blob(h, "pet_eco", out, &n) != ESP_OK || out->magic != APP_PET_ECO_MAGIC) {
+            memset(out, 0, sizeof(*out));
+        }
+    } else if (len == sizeof(app_pet_eco_v1_t)) {
+        app_pet_eco_v1_t old;
+        memset(&old, 0, sizeof(old));
+        size_t n = sizeof(old);
+        if (nvs_get_blob(h, "pet_eco", &old, &n) == ESP_OK && old.magic == APP_PET_ECO_MAGIC) {
+            out->magic = old.magic;
+            memcpy(out->slots, old.slots, sizeof(out->slots));
+            memcpy(out->recipe_bits, old.recipe_bits, sizeof(out->recipe_bits));
+            memcpy(out->plots, old.plots, sizeof(old.plots));
+            memcpy(out->pens, old.pens, sizeof(out->pens));
+            out->river_sel = old.river_sel;
+            out->unlocked_sauce = old.unlocked_sauce;
+            memcpy(out->reserved, old.reserved, sizeof(out->reserved));
+        }
     }
     nvs_close(h);
 }

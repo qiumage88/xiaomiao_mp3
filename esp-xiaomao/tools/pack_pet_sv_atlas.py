@@ -80,23 +80,31 @@ SPRITE_NAMES = [
     # dirt
     "DIRT_DRY",
     "DIRT_WET",
-    # crops: potato/tomato/wheat/corn x stages 0..3
+    # crops: potato/tomato/wheat/corn x stages 0..5
     "CROP_POTATO_0",
     "CROP_POTATO_1",
     "CROP_POTATO_2",
     "CROP_POTATO_3",
+    "CROP_POTATO_4",
+    "CROP_POTATO_5",
     "CROP_TOMATO_0",
     "CROP_TOMATO_1",
     "CROP_TOMATO_2",
     "CROP_TOMATO_3",
+    "CROP_TOMATO_4",
+    "CROP_TOMATO_5",
     "CROP_WHEAT_0",
     "CROP_WHEAT_1",
     "CROP_WHEAT_2",
     "CROP_WHEAT_3",
+    "CROP_WHEAT_4",
+    "CROP_WHEAT_5",
     "CROP_CORN_0",
     "CROP_CORN_1",
     "CROP_CORN_2",
     "CROP_CORN_3",
+    "CROP_CORN_4",
+    "CROP_CORN_5",
     # items (16x16) — fish
     "IT_FISH_CARP",
     "IT_FISH_BREAM",
@@ -138,6 +146,8 @@ SPRITE_NAMES = [
     "FISH_BAR",
     "FISH_MARKER",
     "STAR",
+    "MOUSE",
+    "HAND",
     # buildings (scaled small)
     "COOP",
     "BARN",
@@ -157,24 +167,41 @@ def build_sprites() -> list[tuple[str, Image.Image]]:
 
     out: list[tuple[str, Image.Image]] = []
 
-    # hoeDirt: dry ~ (0,0), watered often ~ (4,0) or darker row
-    out.append(("DIRT_DRY", crop16(dirt, 0, 0)))
-    out.append(("DIRT_WET", crop16(dirt, 4, 0)))
+    # hoeDirt 8x4 of 16x16. Center fill tiles (not the isolated blob at 0,0).
+    out.append(("DIRT_DRY", crop16(dirt, 2, 1)))
+    out.append(("DIRT_WET", crop16(dirt, 6, 1)))
 
-    # Crop columns (16px). Stages as 16x32 → scale to 16x16 for plot overlay.
-    # Approximate vanilla columns for potato / tomato / wheat / corn.
-    crop_cols = {
-        "POTATO": 3,
-        "TOMATO": 14,
-        "WHEAT": 8,
-        "CORN": 10,
+    # crops.png: each crop is 8 frames of 16x32. Two crops per 32px row.
+    # left strip cols 0-7, right strip cols 8-15.
+    # potato=right row1, tomato=left row3, wheat=right row5, corn=right row7.
+    crop_src = {
+        "POTATO": (8, 1),
+        "TOMATO": (0, 3),
+        "WHEAT": (8, 5),
+        "CORN": (8, 7),
     }
-    for name, col in crop_cols.items():
-        for st in range(4):
-            # each stage is typically 32px tall in crops sheet
-            box = (col * 16, st * 32, col * 16 + 16, st * 32 + 32)
-            im = crops.crop(box).resize((16, 16), Image.NEAREST)
-            out.append(("CROP_%s_%d" % (name, st), im))
+    def frame_opaque(im: Image.Image) -> int:
+        n = 0
+        for r, g, b, a in im.convert("RGBA").getdata():
+            if a >= 16 and not (r < 12 and g < 12 and b < 12):
+                n += 1
+        return n
+
+    for name, (col0, row) in crop_src.items():
+        frames: list[Image.Image] = []
+        for f in range(8):
+            x = (col0 + f) * 16
+            y = row * 32
+            im = crops.crop((x, y, x + 16, y + 32))
+            if frame_opaque(im) > 0:
+                frames.append(im)
+        if len(frames) < 6:
+            raise SystemExit("%s has only %d visible frames" % (name, len(frames)))
+        # 6 growth stages across visible frames (skip empty tail frames).
+        n = len(frames)
+        picks = [int(round(i * (n - 1) / 5.0)) for i in range(6)]
+        for st, idx in enumerate(picks):
+            out.append(("CROP_%s_%d" % (name, st), frames[idx]))
 
     # springobjects 16x16 — pick distinctive fish / food tiles
     # (col, row) approx; variety matters more than exact wiki index.
@@ -241,9 +268,13 @@ def build_sprites() -> list[tuple[str, Image.Image]]:
     bar = cursors.crop((610, 40, 610 + 24, 40 + 8)).resize((24, 8), Image.NEAREST)
     marker = cursors.crop((614, 0, 614 + 12, 12)).resize((12, 12), Image.NEAREST)
     star = cursors.crop((338, 400, 338 + 10, 400 + 10)).resize((8, 8), Image.NEAREST)
+    mouse = cursors.crop((0, 0, 16, 16))
+    hand = cursors.crop((32, 0, 48, 16))
     out.append(("FISH_BAR", bar))
     out.append(("FISH_MARKER", marker))
     out.append(("STAR", star))
+    out.append(("MOUSE", mouse))
+    out.append(("HAND", hand))
 
     out.append(("COOP", resize_nn(coop, (32, 40))))
     out.append(("BARN", resize_nn(barn, (36, 40))))
@@ -320,7 +351,7 @@ def main() -> None:
         "/** Map pet_life item id → atlas icon (or -1). */",
         "int pet_sv_icon_for_item(uint8_t item_id);",
         "",
-        "/** Crop stage sprite for seed id + stage 1..3 (0 empty → dirt). */",
+        "/** Crop stage sprite for seed id + stage 1..6 (0 empty → dirt). */",
         "pet_sv_id_t pet_sv_crop_sprite(uint8_t seed_id, uint8_t stage);",
         "",
         "#ifdef __cplusplus",
@@ -412,7 +443,7 @@ def main() -> None:
         "{",
         "    int st = (int)stage - 1;",
         "    if (st < 0) st = 0;",
-        "    if (st > 3) st = 3;",
+        "    if (st > 5) st = 5;",
         "    switch (seed_id) {",
         "    case PET_IT_SEED_POTATO: return (pet_sv_id_t)(PET_SV_CROP_POTATO_0 + st);",
         "    case PET_IT_SEED_TOMATO: return (pet_sv_id_t)(PET_SV_CROP_TOMATO_0 + st);",

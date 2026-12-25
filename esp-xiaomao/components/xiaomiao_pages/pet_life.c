@@ -16,25 +16,25 @@ static const pet_item_def_t s_items[] = {
     { PET_IT_FISH_EEL,     "鳗鱼",   "Eel",      PET_KIND_FISH, 3, 26, 0 },
     { PET_IT_FISH_CRAB,    "螃蟹",   "Crab",     PET_KIND_FISH, 3, 30, 0 },
     { PET_IT_FISH_LEGEND,  "传说鱼", "Legend",   PET_KIND_FISH, 5, 80, 0 },
-    { PET_IT_POTATO,       "土豆",   "Potato",   PET_KIND_CROP, 1, 6,  0 },
-    { PET_IT_TOMATO,       "番茄",   "Tomato",   PET_KIND_CROP, 1, 8,  0 },
-    { PET_IT_WHEAT,        "小麦",   "Wheat",    PET_KIND_CROP, 1, 7,  0 },
-    { PET_IT_CORN,         "玉米",   "Corn",     PET_KIND_CROP, 1, 9,  0 },
-    { PET_IT_SEED_POTATO,  "土豆种", "Potato Sd", PET_KIND_SEED, 1, 2, 12 },
-    { PET_IT_SEED_TOMATO,  "番茄种", "Tomato Sd", PET_KIND_SEED, 1, 2, 15 },
-    { PET_IT_SEED_WHEAT,   "小麦种", "Wheat Sd",  PET_KIND_SEED, 1, 2, 14 },
-    { PET_IT_SEED_CORN,    "玉米种", "Corn Sd",   PET_KIND_SEED, 1, 2, 16 },
+    { PET_IT_POTATO,       "土豆",   "Potato",   PET_KIND_CROP, 1, 16, 0 },
+    { PET_IT_TOMATO,       "番茄",   "Tomato",   PET_KIND_CROP, 1, 22, 0 },
+    { PET_IT_WHEAT,        "小麦",   "Wheat",    PET_KIND_CROP, 1, 20, 0 },
+    { PET_IT_CORN,         "玉米",   "Corn",     PET_KIND_CROP, 1, 26, 0 },
+    { PET_IT_SEED_POTATO,  "土豆种", "Potato Sd", PET_KIND_SEED, 1, 2, 6 },
+    { PET_IT_SEED_TOMATO,  "番茄种", "Tomato Sd", PET_KIND_SEED, 1, 2, 8 },
+    { PET_IT_SEED_WHEAT,   "小麦种", "Wheat Sd",  PET_KIND_SEED, 1, 2, 7 },
+    { PET_IT_SEED_CORN,    "玉米种", "Corn Sd",   PET_KIND_SEED, 1, 2, 10 },
     { PET_IT_EGG,          "鸡蛋",   "Egg",      PET_KIND_ANIMAL_PROD, 1, 8,  0 },
     { PET_IT_MILK,         "牛奶",   "Milk",     PET_KIND_ANIMAL_PROD, 1, 12, 0 },
     { PET_IT_SAUCE,        "酱料",   "Sauce",    PET_KIND_SAUCE, 1, 4,  10 },
     { PET_IT_OIL,          "食用油", "Oil",      PET_KIND_SAUCE, 1, 4,  12 },
     { PET_IT_SPICE,        "香料",   "Spice",    PET_KIND_SAUCE, 1, 5,  14 },
-    { PET_IT_DISH_GRILL,   "烤鱼",   "GrillFish", PET_KIND_DISH, 2, 18, 0 },
-    { PET_IT_DISH_SOUP,    "鱼汤",   "FishSoup",  PET_KIND_DISH, 2, 20, 0 },
-    { PET_IT_DISH_SEA_RICE,"海鲜饭", "SeaRice",   PET_KIND_DISH, 3, 32, 0 },
-    { PET_IT_DISH_TOMATO_EGG,"番茄蛋","TomaEgg",  PET_KIND_DISH, 2, 16, 0 },
-    { PET_IT_DISH_MILK_PORRIDGE,"牛奶粥","MilkPorr", PET_KIND_DISH, 2, 18, 0 },
-    { PET_IT_DISH_CORN_SOUP,"玉米汤","CornSoup",  PET_KIND_DISH, 2, 15, 0 },
+    { PET_IT_DISH_GRILL,   "烤鱼",   "GrillFish", PET_KIND_DISH, 2, 28, 0 },
+    { PET_IT_DISH_SOUP,    "鱼汤",   "FishSoup",  PET_KIND_DISH, 2, 36, 0 },
+    { PET_IT_DISH_SEA_RICE,"海鲜饭", "SeaRice",   PET_KIND_DISH, 3, 72, 0 },
+    { PET_IT_DISH_TOMATO_EGG,"番茄蛋","TomaEgg",  PET_KIND_DISH, 2, 48, 0 },
+    { PET_IT_DISH_MILK_PORRIDGE,"牛奶粥","MilkPorr", PET_KIND_DISH, 2, 40, 0 },
+    { PET_IT_DISH_CORN_SOUP,"玉米汤","CornSoup",  PET_KIND_DISH, 2, 48, 0 },
 };
 
 static const pet_river_def_t s_rivers[] = {
@@ -93,10 +93,10 @@ static const pet_recipe_def_t s_recipes[] = {
 };
 
 static const pet_shop_def_t s_shop[] = {
-    { 0, PET_IT_SEED_POTATO, 12, "土豆种", "Potato seed" },
-    { 0, PET_IT_SEED_TOMATO, 15, "番茄种", "Tomato seed" },
-    { 0, PET_IT_SEED_WHEAT,  14, "小麦种", "Wheat seed" },
-    { 0, PET_IT_SEED_CORN,   16, "玉米种", "Corn seed" },
+    { 0, PET_IT_SEED_POTATO, 6,  "土豆种", "Potato seed" },
+    { 0, PET_IT_SEED_TOMATO, 8,  "番茄种", "Tomato seed" },
+    { 0, PET_IT_SEED_WHEAT,  7,  "小麦种", "Wheat seed" },
+    { 0, PET_IT_SEED_CORN,   10, "玉米种", "Corn seed" },
     { 0, PET_IT_SAUCE,       10, "酱料", "Sauce" },
     { 0, PET_IT_OIL,         12, "食用油", "Oil" },
     { 0, PET_IT_SPICE,       14, "香料", "Spice" },
@@ -575,13 +575,9 @@ uint8_t pet_life_seed_to_crop(uint8_t seed_id)
 
 uint32_t pet_life_grow_sec(uint8_t seed_id)
 {
-    switch (seed_id) {
-    case PET_IT_SEED_POTATO: return 2 * 3600;
-    case PET_IT_SEED_TOMATO: return 3 * 3600;
-    case PET_IT_SEED_WHEAT:  return 4 * 3600;
-    case PET_IT_SEED_CORN:   return 5 * 3600;
-    default: return 3 * 3600;
-    }
+    (void)seed_id;
+    /* Debug: 1 minute per stage. Plant=stage1, ripe=stage6 after 5 minutes. */
+    return 5 * 60;
 }
 
 uint8_t pet_life_animal_product(uint8_t animal)
@@ -633,7 +629,7 @@ bool pet_life_farm_tick(app_pet_eco_t *eco, uint32_t now, uint8_t day_key)
                 dirty = true;
             }
         }
-        if (p->stage >= 3) {
+        if (p->stage >= PET_CROP_STAGE_MAX) {
             continue;
         }
         if (p->watered && dt > 0) {
@@ -642,10 +638,14 @@ bool pet_life_farm_tick(app_pet_eco_t *eco, uint32_t now, uint8_t day_key)
         }
         uint32_t need = pet_life_grow_sec(p->crop_seed);
         uint8_t want = 1;
+        if (need > 0) {
+            want = (uint8_t)(1 + (p->grow_accum * (PET_CROP_STAGE_MAX - 1)) / need);
+        }
+        if (want > PET_CROP_STAGE_MAX) {
+            want = PET_CROP_STAGE_MAX;
+        }
         if (p->grow_accum >= need) {
-            want = 3;
-        } else if (p->grow_accum >= need / 2) {
-            want = 2;
+            want = PET_CROP_STAGE_MAX;
         }
         if (want != p->stage) {
             p->stage = want;
@@ -689,7 +689,8 @@ bool pet_life_plant(app_pet_eco_t *eco, int plot, uint8_t seed_id, uint32_t now,
     eco->plots[plot].stage = 1;
     eco->plots[plot].plant_epoch = now;
     eco->plots[plot].grow_accum = 0;
-    eco->plots[plot].watered = 0;
+    /* Debug: plant already watered so growth starts immediately. */
+    eco->plots[plot].watered = 1;
     eco->plots[plot].water_day = day_key;
     return true;
 }
@@ -700,7 +701,7 @@ bool pet_life_water(app_pet_eco_t *eco, int plot, uint8_t day_key)
         return false;
     }
     pet_plot_t *p = &eco->plots[plot];
-    if (p->crop_seed == 0 || p->stage == 0 || p->stage >= 3) {
+    if (p->crop_seed == 0 || p->stage == 0 || p->stage >= PET_CROP_STAGE_MAX) {
         return false;
     }
     if (p->watered && p->water_day == day_key) {
@@ -717,7 +718,7 @@ bool pet_life_harvest(app_pet_eco_t *eco, int plot)
         return false;
     }
     pet_plot_t *p = &eco->plots[plot];
-    if (p->stage < 3 || p->crop_seed == 0) {
+    if (p->stage < PET_CROP_STAGE_MAX || p->crop_seed == 0) {
         return false;
     }
     uint8_t crop = pet_life_seed_to_crop(p->crop_seed);

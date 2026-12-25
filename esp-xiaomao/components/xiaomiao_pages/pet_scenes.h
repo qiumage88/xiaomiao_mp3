@@ -38,15 +38,19 @@ pet_scene_id_t pet_scenes_current(void);
 
 /**
  * Interactive farm map (Stardew / QQ-Farm style).
- * plot_stage: 0 empty, 1 sprout, 2 growing, 3 ripe
+ * plot_stage: 0 empty, 1..6 growth (6 = ripe)
  * plot_seed: PET_IT_SEED_* (0 if empty)
  * pen_animal: 0 none, 1 chicken, 2 cow
- * sel: 0..5 plots, 6..7 pens; -1 no cursor
+ * sel: 0..14 plots (3x5), 15..16 pens; -1 no cursor
  */
+#define PET_FARM_VIEW_PLOTS  15
+#define PET_FARM_VIEW_COLS   5
+#define PET_FARM_VIEW_ROWS   3
+
 typedef struct {
-    uint8_t plot_stage[6];
-    uint8_t plot_seed[6];
-    uint8_t plot_watered[6];
+    uint8_t plot_stage[PET_FARM_VIEW_PLOTS];
+    uint8_t plot_seed[PET_FARM_VIEW_PLOTS];
+    uint8_t plot_watered[PET_FARM_VIEW_PLOTS];
     uint8_t pen_animal[2];
     uint8_t pen_ready[2];
     int8_t sel;

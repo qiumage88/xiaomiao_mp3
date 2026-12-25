@@ -225,7 +225,7 @@ void app_prefs_pet_set(const app_pet_state_t *in);
 /** Pet economy — warehouse, farm plots/pens, recipes (magic PETE). */
 #define APP_PET_ECO_MAGIC   0x50455445u
 #define APP_PET_WH_SLOTS    24
-#define APP_PET_FARM_PLOTS  6
+#define APP_PET_FARM_PLOTS  15  /* 3 rows x 5 cols */
 #define APP_PET_FARM_PENS   2
 #define APP_PET_RECIPE_BYTES 2
 
