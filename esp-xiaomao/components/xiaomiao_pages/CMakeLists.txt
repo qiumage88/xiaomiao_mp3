@@ -19,6 +19,7 @@ idf_component_register(
         "pet_life.c"
         "pet_sv_atlas.c"
         "pet_scenes.c"
+        "pet_scenes_farm.c"
         "pet_fx.c"
         "pet_sprites.c"
         "pet_act_anims.c"

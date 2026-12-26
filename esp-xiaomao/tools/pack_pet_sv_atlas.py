@@ -151,6 +151,57 @@ SPRITE_NAMES = [
     # buildings (scaled small)
     "COOP",
     "BARN",
+    # ---- scenery tiles (appended: keep every id above stable) ----
+    "T_GRASS_A",
+    "T_GRASS_B",
+    "T_GRASS_C",
+    "T_GRASS_D",
+    "T_GRASS_E",
+    "T_GRASS_FLW",
+    "T_GRASS_FLW_B",
+    "T_PATH_A",
+    "T_PATH_B",
+    "T_WATER_A",
+    # props
+    "T_TREE_A",
+    "T_TREE_B",
+    "T_CANOPY",
+    "T_WELL",
+    "T_SILO",
+    "T_SHED",
+    "T_BUSH_A",
+    "T_BUSH_B",
+    "T_WEED_A",
+    "T_WEED_B",
+    "T_WEED_C",
+    "T_WEED_D",
+    "T_CATTAIL",
+    "T_REED",
+    "T_DOCK",
+    "T_FENCE_H",
+    "T_POST",
+    "T_SCARECROW",
+    "T_BARREL",
+    "T_FLOWERPOT",
+    "T_EMO_EXCL",
+    "T_EMO_QUEST",
+    # tilled-soil border (3x3 minus centre), dry then watered
+    "SOIL_D_NW",
+    "SOIL_D_N",
+    "SOIL_D_NE",
+    "SOIL_D_W",
+    "SOIL_D_E",
+    "SOIL_D_SW",
+    "SOIL_D_S",
+    "SOIL_D_SE",
+    "SOIL_W_NW",
+    "SOIL_W_N",
+    "SOIL_W_NE",
+    "SOIL_W_W",
+    "SOIL_W_E",
+    "SOIL_W_SW",
+    "SOIL_W_S",
+    "SOIL_W_SE",
 ]
 
 
@@ -203,20 +254,8 @@ def build_sprites() -> list[tuple[str, Image.Image]]:
         for st, idx in enumerate(picks):
             out.append(("CROP_%s_%d" % (name, st), frames[idx]))
 
-    # springobjects 16x16 — pick distinctive fish / food tiles
-    # (col, row) approx; variety matters more than exact wiki index.
-    fish_tiles = [
-        (0, 5),   # carp-ish
-        (1, 5),
-        (2, 5),
-        (3, 5),
-        (4, 5),
-        (5, 5),
-        (6, 5),
-        (7, 5),
-        (8, 5),
-        (9, 5),
-    ]
+    # springobjects 16x16 — fish sit on row 5 from col 8 onward.
+    fish_tiles = [(8 + i, 5) for i in range(10)]
     fish_names = [
         "IT_FISH_CARP",
         "IT_FISH_BREAM",
@@ -232,26 +271,29 @@ def build_sprites() -> list[tuple[str, Image.Image]]:
     for name, (c, r) in zip(fish_names, fish_tiles):
         out.append((name, crop16(objs, c, r)))
 
+    # Coordinates verified against rendered row/col sheets of springobjects.png:
+    # produce (potato 0,8 · tomato 16,10 · wheat 22,10 · corn 6,11),
+    # seed packets on row 20, egg (5,7), milk pail (18,7), cooked dishes on rows 8-10.
     item_tiles = {
-        "IT_POTATO": (0, 12),
-        "IT_TOMATO": (1, 12),
-        "IT_WHEAT": (2, 12),
-        "IT_CORN": (3, 12),
-        "IT_SEED_POTATO": (0, 10),
-        "IT_SEED_TOMATO": (1, 10),
-        "IT_SEED_WHEAT": (2, 10),
-        "IT_SEED_CORN": (3, 10),
-        "IT_EGG": (4, 11),
-        "IT_MILK": (5, 11),
-        "IT_SAUCE": (6, 13),
-        "IT_OIL": (7, 13),
-        "IT_SPICE": (8, 13),
-        "IT_DISH_GRILL": (10, 14),
-        "IT_DISH_SOUP": (11, 14),
-        "IT_DISH_SEA_RICE": (12, 14),
-        "IT_DISH_TOMATO_EGG": (13, 14),
-        "IT_DISH_MILK_PORRIDGE": (14, 14),
-        "IT_DISH_CORN_SOUP": (15, 14),
+        "IT_POTATO": (0, 8),
+        "IT_TOMATO": (16, 10),
+        "IT_WHEAT": (22, 10),
+        "IT_CORN": (6, 11),
+        "IT_SEED_POTATO": (12, 20),
+        "IT_SEED_TOMATO": (0, 20),
+        "IT_SEED_WHEAT": (3, 20),
+        "IT_SEED_CORN": (7, 20),
+        "IT_EGG": (5, 7),
+        "IT_MILK": (18, 7),
+        "IT_SAUCE": (5, 10),
+        "IT_OIL": (7, 10),
+        "IT_SPICE": (4, 14),
+        "IT_DISH_GRILL": (6, 8),
+        "IT_DISH_SOUP": (8, 8),
+        "IT_DISH_SEA_RICE": (2, 10),
+        "IT_DISH_TOMATO_EGG": (10, 8),
+        "IT_DISH_MILK_PORRIDGE": (1, 8),
+        "IT_DISH_CORN_SOUP": (17, 8),
     }
     for name, (c, r) in item_tiles.items():
         out.append((name, crop16(objs, c, r)))
@@ -276,8 +318,75 @@ def build_sprites() -> list[tuple[str, Image.Image]]:
     out.append(("MOUSE", mouse))
     out.append(("HAND", hand))
 
-    out.append(("COOP", resize_nn(coop, (32, 40))))
-    out.append(("BARN", resize_nn(barn, (36, 40))))
+    # Buildings: crop to the structure itself (the sheets carry steps and a
+    # drop shadow below the building that would read as stray blocks).
+    out.append(("COOP", resize_nn(coop.crop((0, 0, 64, 80)), (32, 40))))
+    out.append(("BARN", resize_nn(barn.crop((8, 0, 104, 96)), (40, 37))))
+
+    # ---- scenery tiles --------------------------------------------------
+    # spring_outdoorsTileSheet: meadow fill + flower specks + dirt path.
+    # Only fully opaque tiles are used for fill (scanned): the tufted variants
+    # carry transparent corners and would punch holes in the ground.
+    outdoor = open_png("Maps/spring_outdoorsTileSheet..png")
+    beach = open_png("Maps/spring_beach..png")
+    for name, (c, r) in {
+        "T_GRASS_A": (0, 7),      # 0,112  plain meadow
+        "T_GRASS_B": (5, 10),     # 80,160 plain meadow variant
+        "T_GRASS_C": (0, 11),     # 0,176  plain meadow variant
+        "T_GRASS_D": (5, 10),
+        "T_GRASS_E": (0, 11),
+        "T_GRASS_FLW": (0, 6),    # 0,96   blossoms
+        "T_GRASS_FLW_B": (0, 6),
+        "T_PATH_A": (3, 6),       # 48,96 packed dirt
+        "T_PATH_B": (1, 7),       # 16,112
+    }.items():
+        out.append((name, crop16(outdoor, c, r)))
+
+    # Outdoors sheet: Stardew's plain lake water tile (the neighbouring tiles
+    # carry pier reflections, so highlights are drawn in code instead).
+    out.append(("T_WATER_A", crop16(outdoor, 6, 49)))      # 96,784
+
+    tree_a = open_png("TerrainFeatures/tree1_spring..png")
+    tree_b = open_png("TerrainFeatures/tree2_spring..png")
+    out.append(("T_TREE_A", tree_a.crop((0, 96, 32, 160))))      # medium tree
+    out.append(("T_TREE_B", tree_b.crop((0, 96, 32, 160))))
+    out.append(("T_CANOPY", tree_a.crop((0, 0, 48, 64))))        # tall-tree crown
+    out.append(("T_WELL", resize_nn(open_png("Buildings/Well..png"), (24, 40))))
+    out.append(("T_SILO", resize_nn(open_png("Buildings/Silo..png"), (24, 64))))
+    out.append(("T_SHED", resize_nn(open_png("Buildings/Shed..png"), (40, 46))))
+
+    bushes = open_png("TileSheets/bushes..png")
+    out.append(("T_BUSH_A", resize_nn(bushes.crop((0, 0, 32, 32)), (16, 16))))
+    out.append(("T_BUSH_B", resize_nn(bushes.crop((32, 0, 64, 32)), (16, 16))))
+
+    grass = open_png("TerrainFeatures/grass..png")
+    for i, name in enumerate(("T_WEED_A", "T_WEED_B", "T_WEED_C", "T_WEED_D")):
+        out.append((name, grass.crop((i * 15, 0, i * 15 + 15, 20))))
+
+    paths = open_png("Maps/paths..png")
+    out.append(("T_CATTAIL", paths.crop((0, 64, 16, 96))))
+    out.append(("T_REED", paths.crop((16, 64, 32, 96))))
+    out.append(("T_DOCK", beach.crop((16, 96, 64, 112))))        # plank walkway
+
+    fence = open_png("LooseSprites/Fence1..png")
+    out.append(("T_FENCE_H", fence.crop((0, 80, 48, 96))))       # wood rail
+    out.append(("T_POST", fence.crop((0, 32, 16, 64))))          # fence post
+
+    craft = open_png("TileSheets/Craftables..png")
+    out.append(("T_SCARECROW", craft.crop((0, 32, 16, 64))))
+    out.append(("T_BARREL", craft.crop((112, 32, 128, 64))))
+    out.append(("T_FLOWERPOT", craft.crop((0, 0, 16, 32))))
+
+    emotes = open_png("TileSheets/emotes..png")
+    out.append(("T_EMO_EXCL", emotes.crop((0, 64, 16, 80))))
+    out.append(("T_EMO_QUEST", emotes.crop((0, 32, 16, 48))))
+
+    # hoeDirt: dry block occupies cols 1-3 / rows 0-2, watered cols 5-7.
+    soil_pos = [("NW", 0, 0), ("N", 1, 0), ("NE", 2, 0), ("W", 0, 1), ("E", 2, 1),
+                ("SW", 0, 2), ("S", 1, 2), ("SE", 2, 2)]
+    for tag, base in (("D", 1), ("W", 5)):
+        for side, cx, cy in soil_pos:
+            out.append(("SOIL_%s_%s" % (tag, side), crop16(dirt, base + cx, cy)))
 
     # Validate order
     names = [n for n, _ in out]
@@ -336,7 +445,7 @@ def main() -> None:
         "#define PET_SV_COUNT  %d" % len(SPRITE_NAMES),
         "",
         "typedef struct {",
-        "    uint16_t offset;",
+        "    uint32_t offset; /* atlas exceeds 64 KB since the scenery tiles */",
         "    uint8_t w;",
         "    uint8_t h;",
         "} pet_sv_sprite_t;",

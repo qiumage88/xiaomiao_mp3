@@ -575,9 +575,18 @@ uint8_t pet_life_seed_to_crop(uint8_t seed_id)
 
 uint32_t pet_life_grow_sec(uint8_t seed_id)
 {
+#if PET_FARM_TEST_FAST
     (void)seed_id;
-    /* Debug: 1 minute per stage. Plant=stage1, ripe=stage6 after 5 minutes. */
-    return 5 * 60;
+    return 5 * 60; /* fast test cycle: 1 minute per stage */
+#else
+    switch (seed_id) {
+    case PET_IT_SEED_POTATO: return 25 * 60;
+    case PET_IT_SEED_TOMATO: return 35 * 60;
+    case PET_IT_SEED_WHEAT:  return 30 * 60;
+    case PET_IT_SEED_CORN:   return 45 * 60;
+    default: return 30 * 60;
+    }
+#endif
 }
 
 uint8_t pet_life_animal_product(uint8_t animal)
@@ -602,49 +611,92 @@ uint32_t pet_life_animal_period_sec(uint8_t animal)
     return 4 * 3600;
 }
 
-bool pet_life_farm_tick(app_pet_eco_t *eco, uint32_t now, uint8_t day_key)
+/* Farm tick stamp lives in eco->reserved (bytes 0..3, little endian) so the
+ * layout of app_pet_eco_t and existing NVS blobs stay unchanged. */
+#define PET_FARM_OFFLINE_MAX_SEC  (12u * 3600u)
+
+static uint32_t farm_stamp_get(const app_pet_eco_t *eco)
+{
+    return (uint32_t)eco->reserved[0]
+        | ((uint32_t)eco->reserved[1] << 8)
+        | ((uint32_t)eco->reserved[2] << 16)
+        | ((uint32_t)eco->reserved[3] << 24);
+}
+
+static void farm_stamp_set(app_pet_eco_t *eco, uint32_t t)
+{
+    eco->reserved[0] = (uint8_t)(t & 0xFFu);
+    eco->reserved[1] = (uint8_t)((t >> 8) & 0xFFu);
+    eco->reserved[2] = (uint8_t)((t >> 16) & 0xFFu);
+    eco->reserved[3] = (uint8_t)((t >> 24) & 0xFFu);
+}
+
+bool pet_life_farm_tick(app_pet_eco_t *eco, uint32_t now, uint8_t day_key, bool rainy)
 {
     if (!eco || now == 0) {
         return false;
     }
     bool dirty = false;
-    static uint32_t s_prev_now;
+
+    uint32_t prev = farm_stamp_get(eco);
     uint32_t dt = 0;
-    if (s_prev_now != 0 && now > s_prev_now) {
-        dt = now - s_prev_now;
-        if (dt > 600) {
-            dt = 600; /* clamp catch-up */
+    if (prev != 0 && now > prev) {
+        dt = now - prev;
+        if (dt > PET_FARM_OFFLINE_MAX_SEC) {
+            dt = PET_FARM_OFFLINE_MAX_SEC;
         }
     }
-    s_prev_now = now;
+    /* Keep the tick stamp fresh without flagging a save: callers persist it
+     * when a stage changes or on a slow periodic / exit save. */
+    if (prev != now) {
+        farm_stamp_set(eco, now);
+    }
 
     for (int i = 0; i < PET_FARM_PLOTS; i++) {
         pet_plot_t *p = &eco->plots[i];
         if (p->crop_seed == 0 || p->stage == 0) {
             continue;
         }
+        bool ripe = (p->stage >= PET_CROP_STAGE_MAX);
+        /* The plot was already carrying water for today before this tick. */
+        bool active_prev = (p->watered && p->water_day == day_key);
+
         if (p->water_day != day_key) {
-            if (p->watered) {
+            if (rainy && !ripe) {
+                /* Afternoon shower waters every growing plot for free. */
+                p->watered = 1;
+                p->water_day = day_key;
+                dirty = true;
+            } else if (p->watered) {
                 p->watered = 0;
                 dirty = true;
             }
+        } else if (rainy && !ripe && !p->watered) {
+            p->watered = 1;
+            dirty = true;
         }
-        if (p->stage >= PET_CROP_STAGE_MAX) {
+        if (ripe) {
             continue;
         }
-        if (p->watered && dt > 0) {
-            p->grow_accum += dt;
-            dirty = true;
+        if (dt > 0 && active_prev) {
+            uint32_t need = pet_life_grow_sec(p->crop_seed);
+            uint32_t acc = p->grow_accum + dt;
+            if (need > 0 && acc > need) {
+                acc = need;
+            }
+            if (acc != p->grow_accum) {
+                p->grow_accum = acc;
+            }
         }
         uint32_t need = pet_life_grow_sec(p->crop_seed);
         uint8_t want = 1;
         if (need > 0) {
             want = (uint8_t)(1 + (p->grow_accum * (PET_CROP_STAGE_MAX - 1)) / need);
         }
-        if (want > PET_CROP_STAGE_MAX) {
+        if (p->grow_accum >= need) {
             want = PET_CROP_STAGE_MAX;
         }
-        if (p->grow_accum >= need) {
+        if (want > PET_CROP_STAGE_MAX) {
             want = PET_CROP_STAGE_MAX;
         }
         if (want != p->stage) {
@@ -671,6 +723,26 @@ bool pet_life_farm_tick(app_pet_eco_t *eco, uint32_t now, uint8_t day_key)
     return dirty;
 }
 
+bool pet_life_farm_active(const app_pet_eco_t *eco)
+{
+    if (!eco) {
+        return false;
+    }
+    for (int i = 0; i < PET_FARM_PLOTS; i++) {
+        const pet_plot_t *p = &eco->plots[i];
+        if (p->crop_seed != 0 && p->stage > 0 && p->stage < PET_CROP_STAGE_MAX) {
+            return true;
+        }
+    }
+    for (int i = 0; i < PET_FARM_PENS; i++) {
+        const pet_pen_t *p = &eco->pens[i];
+        if (p->animal != PET_ANIMAL_NONE && !p->ready) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool pet_life_plant(app_pet_eco_t *eco, int plot, uint8_t seed_id, uint32_t now, uint8_t day_key)
 {
     if (!eco || plot < 0 || plot >= PET_FARM_PLOTS || now == 0) {
@@ -679,6 +751,7 @@ bool pet_life_plant(app_pet_eco_t *eco, int plot, uint8_t seed_id, uint32_t now,
     if (pet_life_seed_to_crop(seed_id) == PET_IT_NONE) {
         return false;
     }
+    (void)day_key; /* water_day is filled by pet_life_water / rain */
     if (eco->plots[plot].stage != 0 && eco->plots[plot].crop_seed != 0) {
         return false;
     }
@@ -689,9 +762,8 @@ bool pet_life_plant(app_pet_eco_t *eco, int plot, uint8_t seed_id, uint32_t now,
     eco->plots[plot].stage = 1;
     eco->plots[plot].plant_epoch = now;
     eco->plots[plot].grow_accum = 0;
-    /* Debug: plant already watered so growth starts immediately. */
-    eco->plots[plot].watered = 1;
-    eco->plots[plot].water_day = day_key;
+    eco->plots[plot].watered = 0;
+    eco->plots[plot].water_day = 0;
     return true;
 }
 
@@ -712,8 +784,29 @@ bool pet_life_water(app_pet_eco_t *eco, int plot, uint8_t day_key)
     return true;
 }
 
-bool pet_life_harvest(app_pet_eco_t *eco, int plot)
+static int crop_double_pct(uint8_t seed_id)
 {
+    switch (seed_id) {
+    case PET_IT_SEED_POTATO: return 20;
+    case PET_IT_SEED_TOMATO: return 15;
+    case PET_IT_SEED_WHEAT:  return 10;
+    case PET_IT_SEED_CORN:   return 10;
+    default: return 10;
+    }
+}
+
+bool pet_life_harvest(app_pet_eco_t *eco, int plot, uint8_t *out_crop,
+                      uint8_t *out_n, uint8_t *out_quality)
+{
+    if (out_crop) {
+        *out_crop = PET_IT_NONE;
+    }
+    if (out_n) {
+        *out_n = 0;
+    }
+    if (out_quality) {
+        *out_quality = 0;
+    }
     if (!eco || plot < 0 || plot >= PET_FARM_PLOTS) {
         return false;
     }
@@ -725,11 +818,56 @@ bool pet_life_harvest(app_pet_eco_t *eco, int plot)
     if (crop == PET_IT_NONE) {
         return false;
     }
-    if (!pet_life_wh_add(eco, crop, 1)) {
-        return false;
+    /* 8% gold, 22% silver, rest normal. */
+    uint32_t roll = esp_random() % 100u;
+    uint8_t quality = 0;
+    if (roll < 8u) {
+        quality = 2;
+    } else if (roll < 30u) {
+        quality = 1;
+    }
+    uint8_t n = 1;
+    if ((int)(esp_random() % 100u) < crop_double_pct(p->crop_seed)) {
+        n = 2;
+    }
+    if (!pet_life_wh_add_q(eco, crop, n, quality)) {
+        /* Warehouse nearly full: keep one instead of failing the harvest. */
+        if (n > 1 && pet_life_wh_add_q(eco, crop, 1, quality)) {
+            n = 1;
+        } else {
+            return false;
+        }
     }
     memset(p, 0, sizeof(*p));
+    if (out_crop) {
+        *out_crop = crop;
+    }
+    if (out_n) {
+        *out_n = n;
+    }
+    if (out_quality) {
+        *out_quality = quality;
+    }
     return true;
+}
+
+int pet_life_farm_ready_count(const app_pet_eco_t *eco)
+{
+    if (!eco) {
+        return 0;
+    }
+    int n = 0;
+    for (int i = 0; i < PET_FARM_PLOTS; i++) {
+        if (eco->plots[i].crop_seed != 0 && eco->plots[i].stage >= PET_CROP_STAGE_MAX) {
+            n++;
+        }
+    }
+    for (int i = 0; i < PET_FARM_PENS; i++) {
+        if (eco->pens[i].animal != PET_ANIMAL_NONE && eco->pens[i].ready) {
+            n++;
+        }
+    }
+    return n;
 }
 
 bool pet_life_place_animal(app_pet_eco_t *eco, int pen, uint8_t animal, uint32_t now)

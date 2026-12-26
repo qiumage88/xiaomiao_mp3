@@ -22,6 +22,11 @@ extern "C" {
 #define PET_SHOP_MAX       20
 #define PET_CROP_STAGE_MAX  6
 
+/** Set to 1 to use a fast 5-minute grow cycle while field-testing. */
+#ifndef PET_FARM_TEST_FAST
+#define PET_FARM_TEST_FAST  0
+#endif
+
 typedef app_pet_wh_slot_t pet_wh_slot_t;
 typedef app_pet_plot_t    pet_plot_t;
 typedef app_pet_pen_t     pet_pen_t;
@@ -152,10 +157,26 @@ void pet_life_recipe_unlock(app_pet_eco_t *eco, uint8_t recipe_id);
 bool pet_life_can_cook(const app_pet_eco_t *eco, uint8_t recipe_id);
 bool pet_life_cook(app_pet_eco_t *eco, uint8_t recipe_id);
 
-bool pet_life_farm_tick(app_pet_eco_t *eco, uint32_t now, uint8_t day_key);
+/**
+ * Advance crop/animal timers. `now` is epoch seconds; elapsed time comes from
+ * the last tick stamp stored in eco->reserved so growth continues while the
+ * farm page was closed (capped at 12h). Rain auto-waters dry plots.
+ * Returns true on visible state changes (stage up, watering, animal ready);
+ * plain elapsed time keeps accumulating silently so callers can throttle saves.
+ */
+bool pet_life_farm_tick(app_pet_eco_t *eco, uint32_t now, uint8_t day_key, bool rainy);
+/** True while any plot is still growing or any pen still owes produce. */
+bool pet_life_farm_active(const app_pet_eco_t *eco);
 bool pet_life_plant(app_pet_eco_t *eco, int plot, uint8_t seed_id, uint32_t now, uint8_t day_key);
 bool pet_life_water(app_pet_eco_t *eco, int plot, uint8_t day_key);
-bool pet_life_harvest(app_pet_eco_t *eco, int plot);
+/**
+ * Harvest a ripe plot. The harvested crop id / quantity (1-2) / quality
+ * (0 normal, 1 silver, 2 gold) are returned through the optional out pointers.
+ * Returns false when the plot is not ripe or the warehouse is full.
+ */
+bool pet_life_harvest(app_pet_eco_t *eco, int plot, uint8_t *out_crop, uint8_t *out_n, uint8_t *out_quality);
+/** Number of ripe crop plots + pens with collectable produce. */
+int pet_life_farm_ready_count(const app_pet_eco_t *eco);
 bool pet_life_place_animal(app_pet_eco_t *eco, int pen, uint8_t animal, uint32_t now);
 bool pet_life_collect_animal(app_pet_eco_t *eco, int pen, uint32_t now);
 /** List owned seed item ids into out[]; returns count. */

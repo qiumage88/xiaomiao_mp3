@@ -82,13 +82,61 @@ typedef enum {
     PET_SV_MOUSE = 63,
     PET_SV_HAND = 64,
     PET_SV_COOP = 65,
-    PET_SV_BARN = 66
+    PET_SV_BARN = 66,
+    PET_SV_T_GRASS_A = 67,
+    PET_SV_T_GRASS_B = 68,
+    PET_SV_T_GRASS_C = 69,
+    PET_SV_T_GRASS_D = 70,
+    PET_SV_T_GRASS_E = 71,
+    PET_SV_T_GRASS_FLW = 72,
+    PET_SV_T_GRASS_FLW_B = 73,
+    PET_SV_T_PATH_A = 74,
+    PET_SV_T_PATH_B = 75,
+    PET_SV_T_WATER_A = 76,
+    PET_SV_T_TREE_A = 77,
+    PET_SV_T_TREE_B = 78,
+    PET_SV_T_CANOPY = 79,
+    PET_SV_T_WELL = 80,
+    PET_SV_T_SILO = 81,
+    PET_SV_T_SHED = 82,
+    PET_SV_T_BUSH_A = 83,
+    PET_SV_T_BUSH_B = 84,
+    PET_SV_T_WEED_A = 85,
+    PET_SV_T_WEED_B = 86,
+    PET_SV_T_WEED_C = 87,
+    PET_SV_T_WEED_D = 88,
+    PET_SV_T_CATTAIL = 89,
+    PET_SV_T_REED = 90,
+    PET_SV_T_DOCK = 91,
+    PET_SV_T_FENCE_H = 92,
+    PET_SV_T_POST = 93,
+    PET_SV_T_SCARECROW = 94,
+    PET_SV_T_BARREL = 95,
+    PET_SV_T_FLOWERPOT = 96,
+    PET_SV_T_EMO_EXCL = 97,
+    PET_SV_T_EMO_QUEST = 98,
+    PET_SV_SOIL_D_NW = 99,
+    PET_SV_SOIL_D_N = 100,
+    PET_SV_SOIL_D_NE = 101,
+    PET_SV_SOIL_D_W = 102,
+    PET_SV_SOIL_D_E = 103,
+    PET_SV_SOIL_D_SW = 104,
+    PET_SV_SOIL_D_S = 105,
+    PET_SV_SOIL_D_SE = 106,
+    PET_SV_SOIL_W_NW = 107,
+    PET_SV_SOIL_W_N = 108,
+    PET_SV_SOIL_W_NE = 109,
+    PET_SV_SOIL_W_W = 110,
+    PET_SV_SOIL_W_E = 111,
+    PET_SV_SOIL_W_SW = 112,
+    PET_SV_SOIL_W_S = 113,
+    PET_SV_SOIL_W_SE = 114
 } pet_sv_id_t;
 
-#define PET_SV_COUNT  67
+#define PET_SV_COUNT  115
 
 typedef struct {
-    uint16_t offset;
+    uint32_t offset; /* atlas exceeds 64 KB since the scenery tiles */
     uint8_t w;
     uint8_t h;
 } pet_sv_sprite_t;
